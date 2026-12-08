@@ -74,6 +74,7 @@ _GRISE  = "#f1f3f4"
 # Le noir tranche sur les trois fonds du fichier : blanc des cartes, gris
 # des zones inertes, bleu des boutons pleins.
 _HALO   = "#000000"
+_ACCENT_FOND = "rgba(47,111,237,0.10)"   # [0.5] fond bleute (barre, etiquettes)
 
 # ---------------------------------------------------------------------
 #  Stockage local (provisoire)
@@ -144,6 +145,26 @@ _STYLE_CHAMP = (
     f"font-size:9pt;}}"
     f"QLineEdit::placeholder,QTextEdit::placeholder{{color:{_MUTED};}}"
 )
+
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) :
+# circusvoip_phone_theme remplace ces globales par la palette du mode
+# choisi ; l'app est reconstruite a sa prochaine ouverture. Clair = les
+# valeurs ci-dessus, inchangees. Halo blanc en sombre (le noir y disparait).
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _CLAIR_TH = {"_BG": _BG, "_TXT": _TXT, "_MUTED": _MUTED, "_ACCENT": _ACCENT, "_VERT": _VERT, "_ROUGE": _ROUGE, "_SEP": _SEP, "_GRISE": _GRISE, "_HALO": _HALO, "_ACCENT_FOND": _ACCENT_FOND, "_STYLE_CHAMP": _STYLE_CHAMP}
+    _SOMBRE_TH = {"_BG": "#0d1117", "_TXT": "#e6edf3", "_MUTED": "#9aa0a6", "_ACCENT": "#3b7cf0", "_VERT": "#3fb950", "_ROUGE": "#f85149", "_SEP": "#30363d", "_GRISE": "#21262d", "_HALO": "#ffffff", "_ACCENT_FOND": "rgba(59,124,240,0.18)"}
+    _d = _SOMBRE_TH
+    _SOMBRE_TH["_STYLE_CHAMP"] = (
+        f"QLineEdit,QTextEdit{{color:{_d['_TXT']};background:{_d['_BG']};"
+        f"border:1px solid {_d['_SEP']};border-radius:10px;padding:6px 8px;"
+        f"font-size:9pt;}}"
+        f"QLineEdit::placeholder,QTextEdit::placeholder{{color:{_d['_MUTED']};}}"
+    )
+    _palette_theme(globals(), _CLAIR_TH, _SOMBRE_TH)
 
 
 def _halo(widget, base, selected):
@@ -234,7 +255,7 @@ class _Onglets(QWidget):
         """
         if selected:
             self.setStyleSheet(
-                f"background:rgba(47,111,237,0.10);"
+                f"background:{_ACCENT_FOND};"
                 f"border:2px solid {_ACCENT};border-radius:8px;")
         else:
             self.setStyleSheet("")
@@ -343,7 +364,7 @@ class _Carte(QFrame):
         p = QLabel(T.libelle_metier(mission.get("metier")))
         p.setStyleSheet(
             f"color:{_ACCENT};font-size:8pt;font-weight:600;"
-            f"background:rgba(47,111,237,0.10);"
+            f"background:{_ACCENT_FOND};"
             f"border-radius:8px;padding:2px 8px;")
         haut.addWidget(p)
         v.addLayout(haut)
@@ -1283,7 +1304,7 @@ class TravailApp(PhoneApp):
         p.setObjectName("pastille")
         p.setStyleSheet(
             f"color:{_ACCENT};font-size:8pt;font-weight:600;"
-            f"background:rgba(47,111,237,0.10);"
+            f"background:{_ACCENT_FOND};"
             f"border-radius:8px;padding:2px 8px;")
         h.addWidget(p)
         pay = QLabel(T.paiement_texte(m.get("paiement")))

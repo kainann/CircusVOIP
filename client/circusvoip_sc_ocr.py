@@ -487,13 +487,48 @@ _KNOWN_ZONES_SHIPS = [
     "misc_prospector",
     "misc_reliant",
     "rsi_aurora",
+    # [BUILD 81 16/11/2026] RSI Aurora Mk II. HUD releve le 16/11 :
+    # "Zone: RSI_Aurora_Mk2_929988319332 Pos: -0.04m 6.98m 0.58m".
+    # Sans cette entree le nom etait rabattu sur "rsi_aurora" (Mk I) :
+    # la proximite n'en souffrait pas (le numero d'instance fait foi),
+    # mais les deux generations portaient le meme nom de zone.
+    "rsi_aurora_mk2",
     "rsi_constellation",
     "rsi_constellation_phoenix",  # variante luxe
     "rsi_constellation_andromeda",  # variante de base, conservee pour completude
     "rsi_constellation_aquila",     # variante exploration
     "rsi_constellation_taurus",     # variante cargo
+    # [BUILD 81 14/11/2026] Constellation Centaurus : HUD releve
+    # "RSI_Constellation_MK5_Centaurus_<id>". Sans cette entree, le nom
+    # passait par le fuzzy matcher et pouvait etre rabattu sur une autre
+    # Constellation.
+    "rsi_constellation_mk5_centaurus",
     "rsi_perseus",           # ajoute apres session test 27/04/2026
     "rsi_polaris",
+    # [BUILD 81 14/11/2026] RSI Galaxy : HUD releve le 14/11
+    # "RSI_Galaxy_875447454457".
+    "rsi_galaxy",
+    # [BUILD 81 16/11/2026] RSI Skylark, chasseur monoplace embarque du
+    # Constellation Mk V. HUD releve le 16/11 :
+    # "Zone: RSI_Skylark_929988319050 Pos: -0.00m 2.13m 0.18m".
+    "rsi_skylark",
+    # [BUILD 81 16/11/2026] RSI Ursa Medivac (rover medical). HUD releve
+    # le 16/11 : "Zone: RSI_Ursa_Medivac_929988319787 Pos: -0.69m 0.98m
+    # 1.03m". Seule cette variante de l'Ursa a ete observee : ne pas
+    # extrapoler les autres ("RSI_Ursa", "RSI_Ursa_Fortuna"...), les
+    # ajouter au fil des releves.
+    "rsi_ursa_medivac",
+    # [BUILD 81 16/11/2026] RSI Zeus Mk II CL (cargo). HUD releve le
+    # 16/11 : "Zone: RSI_Zeus_CL_929988330266 Pos: -0.31m -7.02m -0.75m".
+    # Seule la variante CL a ete observee : ES et MR a ajouter au fil des
+    # releves, sans extrapoler leur nom.
+    "rsi_zeus_cl",
+    # [BUILD 81 16/11/2026] RSI Salvation (recuperation). HUD releve le
+    # 16/11 : "Zone: RSI_Salvation_929988318646 Pos: -0.00m 7.06m -0.62m".
+    "rsi_salvation",
+    # [BUILD 81 16/11/2026] RSI Hermes. HUD releve le 16/11 :
+    # "Zone: RSI_Hermes_929988331287 Pos: 0.77m -19.65m -0.88m".
+    "rsi_hermes",
     "rsi_scorpius",
     "aegs_avenger",          # AEGS = Aegis Dynamics (abreviation SC)
     "aegs_gladius",
@@ -540,6 +575,9 @@ _KNOWN_ZONES_SHIPS = [
     "anvl_asgard",                  # Asgard (vaisseau cargo lourd)
     "anvl_arrow",                   # Arrow (intercepteur)
     "anvl_gladiator",
+    # [BUILD 81 16/11/2026] Anvil Liberator. HUD releve le 16/11 :
+    # "Zone: ANVL_Liberator_931636322382 Pos: 6.56m 19.23m -2.03m".
+    "anvl_liberator",
     # MISC ships
     "misc_freelancer",
     "misc_freelancer_dur",
@@ -548,6 +586,12 @@ _KNOWN_ZONES_SHIPS = [
     "misc_freelancer_dis",
     "misc_starlancer_max",
     "misc_starlancer_taci",
+    # [BUILD 81 16/11/2026] MISC Starlite. HUD releve le 16/11 :
+    # "Zone: MISC_Starlite_931636322383 Pos: 0.10m 9.83m -3.58m".
+    "misc_starlite",
+    # [BUILD 81 16/11/2026] MISC Fortune. HUD releve le 16/11 :
+    # "Zone: MISC_Fortune_931636324095 Pos: -0.08m 5.65m 0.84m".
+    "misc_fortune",
     "misc_prospector",
     "misc_razor",
     "misc_razor_lx",
@@ -586,6 +630,13 @@ _KNOWN_ZONES_SHIPS = [
     # Greycat (vehicules / GRIN court)
     "grin_mdc",                      # MDC (Mining Drill Cart), vu test 09/05
     "grin_ptv",                      # PTV (Personal Transport Vehicle)
+    # [BUILD 81 16/11/2026] Greycat UTV. HUD releve le 16/11 :
+    # "Zone: GRIN_UTV_931636322836 Pos: -0.34m -0.35m 0.50m".
+    # Sans cette entree, le nom etait rabattu sur "grin_ptv". Les noms
+    # Greycat sont tres courts et tres proches (PTV / UTV / STV) : une
+    # seule lettre mal lue suffit a passer de l'un a l'autre, et la liste
+    # n'y peut rien. Le numero d'instance, lui, reste juste.
+    "grin_utv",
     "grin_roc",                      # ROC (Remote Operated Cart, mining)
     "grin_roc_ds",
     # Mirai (MRAI court)
@@ -692,6 +743,11 @@ _KNOWN_ZONES_SHIPS = [
     "crus_starfighter_inferno",  # Crusader Ares Inferno (variante de l'Ion)
     "argo_mpuv",
     "argo_mole",
+    # [BUILD 81 16/11/2026] ARGO MOTH. HUD releve le 16/11 :
+    # "Zone: ARGO_MOTH_931636322186 Pos: -0.05m -4.89m -6.65m".
+    # Sans cette entree, le nom etait rabattu sur "argo_mole" (une lettre
+    # d'ecart sur quatre).
+    "argo_moth",
     "argo_raft",
     "argo_srv",
     "consolidated_mustang",
@@ -881,6 +937,43 @@ _KNOWN_ZONES_INTERIORS = [
     # OCR pourries n'etait possible.
     "transportcarriage_stanton_grimhex_elevator_default",
     "transportcarriage_stanton_grimhex_elevator_mainconcourse",
+    # [BUILD 81 16/11/2026] Ascenseurs du RSI Galaxy. Le MEME nom sert a
+    # plusieurs ascenseurs distincts du meme vaisseau ; trois instances
+    # relevees le 16/11 :
+    #   - "TransportCarriage_VehicleElevators_Galaxy_931636333220
+    #      Pos: -0.29m 0.19m 1.76m"  (celui par lequel on monte a bord)
+    #   - "TransportCarriage_VehicleElevators_Galaxy_931636333265
+    #      Pos: -0.44m 0.11m 1.75m"  (pont inferieur <-> pont superieur)
+    #   - "TransportCarriage_VehicleElevators_Galaxy_931636333217
+    #      Pos: -0.89m 0.25m 1.76m"
+    # Seul le numero d'instance les distingue. Famille "TransportCarriage_*"
+    # (cf. note GrimHex ci-dessus), a ne pas confondre avec
+    # "TransitCarriage_*".
+    #
+    # Chaque ascenseur est un lieu a part : tant qu'on est dessus, on n'est
+    # ni dans le Galaxy ni dans le hangar pour la proximite, et deux
+    # joueurs dans deux ascenseurs ne sont pas dans le meme lieu.
+    #
+    # PIEGE : ces numeros ne different que de un ou deux chiffres (217,
+    # 220, 265) et les positions locales sont quasi identiques (~0, ~0,
+    # 1.76). _are_containers_similar() les juge donc "similaires", et la
+    # boucle du client ([CID SIMILAIRE]) prendrait l'un pour une lecture
+    # bruitee de l'autre si deux lectures successives tombaient sur deux
+    # ascenseurs sans rien entre les deux.
+    #
+    # PISTE NOTEE (16/11) : la DEUXIEME ligne du HUD permet de ne
+    # pas se tromper. Sur l'ascenseur ...217 elle donnait
+    #   "Zone: RSI_Galaxy_931636324667 Pos: 10.71m -34.35m 5.55m"
+    # soit la position du joueur dans le repere du VAISSEAU. Elle dit a la
+    # fois dans quel vaisseau se trouve l'ascenseur et ou il s'y trouve :
+    # de quoi distinguer les ascenseurs entre eux, et calculer une distance
+    # entre un joueur dans l'ascenseur et un joueur dans le vaisseau (qui
+    # aujourd'hui ne s'entendent pas, les lieux etant differents).
+    # Non exploite : la lecture temps reel ne lit qu'UNE ligne.
+    # _hier_decouper() / _hier_parser_segment() savent deja lire cette
+    # deuxieme ligne (verifie sur ce texte), mais capture_hierarchy() est
+    # prevue pour un declenchement ponctuel, pas pour la boucle.
+    "transportcarriage_vehicleelevators_galaxy",
     # Seraphim Station - entrees Crusader LEO (Low Earth Orbit)
     # Le "1" final est un CHIFFRE (leo1, leo2...), pas une lettre L
     "rs_entry_cru-leo1",
@@ -1246,6 +1339,16 @@ _KNOWN_ZONES_INTERIORS = [
     # que pour levski_v2_bottomdeck (joueurs "hors de portee" a tort si
     # leurs OCR convergent vers des variantes differentes).
     "locationharvestableobjectcontainer_ab_pyro_int_enctr_001",
+    # [BUILD 81 16/11/2026] Hall de l'exposition IAE 2026. HUD releve le
+    # 16/11 : "Zone: ht_iae_2026_hall Pos: 41.12m 6.16m -27.28m" -- SANS
+    # numero d'instance, donc le nom sert a lui seul d'identifiant de lieu
+    # (cid "name:ht_iae_2026_hall"). Sans cette entree, une lecture bruitee
+    # ("ha11", "1ae"...) donnait un autre identifiant le temps d'une
+    # lecture. A SURVEILLER : si l'expo a plusieurs halls portant ce meme
+    # nom, deux joueurs dans deux halls differents seront vus dans le meme
+    # lieu (meme cas que ObjectContainer_Commercial). L'annee est dans le
+    # nom : l'IAE 2027 demandera sa propre entree.
+    "ht_iae_2026_hall",
 ]
 
 # Liste unifiee (conservee pour compat + utilisee par le fuzzy match)
@@ -1451,12 +1554,14 @@ def _reparer_famille_numerotee(nom: str):
     return None
 
 
-def _correct_ocr_zone_impl(name: str) -> str:
-    """Implementation sans cache (voir _correct_ocr_zone)."""
-    # Match exact direct (cas le plus frequent : zone deja canonique)
-    if name in _KNOWN_ZONES:
-        return name
+def _zone_sans_id(name: str) -> str:
+    """Etape 1 de _correct_ocr_zone_impl : retire les suffixes d'ID
+    (numeriques, colles, bruites) et uniformise les separateurs.
 
+    [BUILD 81 17/11/2026] Sortie de _correct_ocr_zone_impl sans aucun
+    changement, pour que la memoire par instance (plus bas) sache si une
+    lecture etait EXACTE avec exactement la meme normalisation.
+    """
     # --- Step 1 : strip des suffixes d'ID ---
     # (a) suffixe purement numerique separe long (>= 6 chiffres) :
     #     "_9917714663391", "_841555881873".
@@ -1491,7 +1596,16 @@ def _correct_ocr_zone_impl(name: str) -> str:
     )
     stripped = stripped.strip("_ -")
     # Normaliser les separateurs : espace/tiret/underscore -> underscore simple
-    normalized = re.sub(r"[_\s-]+", "_", stripped)
+    return re.sub(r"[_\s-]+", "_", stripped)
+
+
+def _correct_ocr_zone_impl(name: str) -> str:
+    """Implementation sans cache (voir _correct_ocr_zone)."""
+    # Match exact direct (cas le plus frequent : zone deja canonique)
+    if name in _KNOWN_ZONES:
+        return name
+
+    normalized = _zone_sans_id(name)
 
     if normalized in _KNOWN_ZONES:
         return normalized
@@ -4917,6 +5031,11 @@ def _process_coords_img(img):
             except Exception:
                 pass
 
+        # [HUD CLIENT 14/11/2026] Textes bruts de cette lecture, pour que
+        # read_coords() puisse reconnaitre la ligne "Client:" (cf. plus bas).
+        global _hud_derniers_textes
+        _hud_derniers_textes = list(texts)
+
         # Collecter tous les resultats valides de tous les moteurs OCR
         all_results = []
         for raw_text in texts:
@@ -5241,13 +5360,298 @@ def ocr_texts_from_region(region):
     }
 
 
+# ======================================================================
+# [BUILD 81 17/11/2026] Memoire du nom de zone par numero d'instance
+# ======================================================================
+# Certains noms connus ne different que d'une lettre : ARGO_MOLE /
+# ARGO_MOTH, GRIN_PTV / GRIN_UTV / GRIN_STV. Une lecture abimee ("MOTN",
+# "OTV") est alors a egale distance de deux zones connues, et le fuzzy
+# prend la premiere de la liste. Ajouter des entrees n'y peut rien.
+#
+# Or un numero d'instance designe UN objet du jeu, qui ne change pas de
+# modele : ce que des lectures propres ont dit de ce numero vaut pour les
+# lectures abimees qui le portent.
+#
+#   - Enregistrement : seules les lectures EXACTES (nom deja dans la
+#     liste apres retrait de l'ID, sans passer par le fuzzy) comptent,
+#     une voix par lecture, par numero d'instance.
+#   - Application, lecture NON exacte : si le numero a une zone
+#     majoritaire (strictement plus de voix que la suivante), elle
+#     remplace celle devinee par le fuzzy.
+#   - Application, lecture EXACTE d'une autre zone (ex. "GRIN_PTV" lu
+#     proprement sur un UTV, une seule lettre suffit) : seulement si la
+#     zone memorisee a au moins _MEMO_VOIX_FORTES voix et au moins trois
+#     fois plus que la zone lue.
+#   - Garde-fou : la zone memorisee n'est reprise que si le nom LU lui
+#     est plausible (distance OCR sous le seuil, ou nom tronque dont elle
+#     est le prolongement, ex. "rsi" pour "rsi_skylark"). Sans cela, un
+#     numero mal lu qui tomberait pile sur celui d'un autre vaisseau
+#     (Starlite ...383 / Liberator ...382) rebaptiserait le vaisseau.
+#
+# Seuls les numeros purement numeriques sont concernes : les lieux sans
+# numero ("name:...") tirent deja leur identifiant du nom.
+# Memoire en RAM, bornee (_MEMO_INSTANCES_MAX numeros, les plus anciens
+# sortent), videe au redemarrage du client.
+# Seul le champ "zone" est remplace. "container_name" garde la lecture
+# brute, et container_id n'est jamais touche : la proximite n'en depend
+# pas. Ce qui en depend : le nom affiche, la reconnaissance "vaisseau"
+# (attenuation verticale) et la detection des billards.
+from collections import OrderedDict as _OrderedDict
+
+_MEMO_INSTANCES_MAX = 256
+_MEMO_VOIX_PLAFOND = 50
+_MEMO_VOIX_FORTES = 3
+_memo_instances: "_OrderedDict[str, dict]" = _OrderedDict()
+
+
+def memo_instances_reinitialiser() -> None:
+    """Vide la memoire par instance (tests, changement de serveur)."""
+    _memo_instances.clear()
+
+
+def _memo_plausible(lu: str, zone: str) -> bool:
+    """Le nom LU (normalise, sans ID) peut-il etre une lecture de `zone` ?"""
+    if not lu or not zone:
+        return False
+    if zone.startswith(lu + "_"):
+        return True     # nom tronque : "rsi" pour "rsi_skylark"
+    try:
+        return _ocr_distance(lu, zone) <= _ocr_distance_threshold(len(zone))
+    except Exception:
+        return False
+
+
+def _memo_instance_appliquer(resultat):
+    """Enregistre ou corrige la zone de `resultat` d'apres son numero
+    d'instance. Renvoie `resultat` (modifie sur place le cas echeant)."""
+    try:
+        if not resultat:
+            return resultat
+        cid = str(resultat.get("container_id") or "")
+        zone = resultat.get("zone")
+        brut = (resultat.get("container_name") or "").lower().replace(" ", "_")
+        if not cid.isdigit() or not zone or not brut:
+            return resultat
+        lu = _zone_sans_id(brut)
+        exacte = brut in _KNOWN_ZONES or lu in _KNOWN_ZONES
+
+        voix = _memo_instances.get(cid)
+        if exacte:
+            if voix is None:
+                voix = {}
+                _memo_instances[cid] = voix
+            voix[zone] = min(_MEMO_VOIX_PLAFOND, voix.get(zone, 0) + 1)
+        if voix is None:
+            return resultat
+        _memo_instances.move_to_end(cid)
+        while len(_memo_instances) > _MEMO_INSTANCES_MAX:
+            _memo_instances.popitem(last=False)
+
+        classement = sorted(voix.items(), key=lambda kv: kv[1], reverse=True)
+        memo, n_memo = classement[0]
+        n_second = classement[1][1] if len(classement) > 1 else 0
+        if memo == zone or n_memo <= n_second:
+            return resultat
+        if exacte and not (n_memo >= _MEMO_VOIX_FORTES
+                           and voix.get(zone, 0) * 3 <= n_memo):
+            return resultat
+        if not _memo_plausible(lu, memo):
+            return resultat
+        resultat["zone"] = memo
+        _logger_dedup(
+            f"memo_instance_{cid}",
+            f"[ZONE MEMO] instance {cid} : lu {brut!r} -> {zone!r} "
+            f"corrige en {memo!r} ({n_memo} lectures propres)",
+            value=f"{zone}->{memo}", min_interval=60.0)
+    except Exception:
+        pass
+    return resultat
+
+
+# ======================================================================
+# [HUD CLIENT 14/11/2026] Ligne "Client: <pseudo> Id: <n>" au-dessus de
+# la premiere ligne "Zone:"
+# ======================================================================
+# Capture du 14/11 :
+#
+#   Client: kainann Id: 854712100439
+#   Zone: RSI_Galaxy_875447454457 Pos: 1.98m 29.42m 5.82m
+#   Zone: Hangar_XLTop_Rest_Nyx_875445429556 Pos: ...
+#
+# La zone de capture fait UNE ligne, collee en haut : elle tombe donc sur
+# "Client:" et ne lit plus aucune position.
+#
+# Pourquoi on ne touche PAS a la zone elle-meme (state.zone_coords) :
+# elle sert de reference a deux autres composants, qui supposent tous
+# deux "une ligne de haut, la premiere du HUD" :
+#   - le masque DisplayInfo part de son bord haut et multiplie sa hauteur
+#     par 19 : decaler la zone laisserait la ligne Client (pseudo + Id)
+#     a decouvert ; doubler sa hauteur donnerait un masque de 38 lignes ;
+#   - capture_hierarchy() multiplie sa hauteur par 8.
+#
+# Pourquoi on ne lit pas DEUX lignes en permanence : la hauteur d'une
+# ligne a ete reglee pour exclure la suivante, dont les fragments
+# polluaient le parsing et les signes (cf. _parse_coords et
+# _restore_minus_signs). Sans ligne Client, lire deux lignes ramenerait
+# ce probleme.
+#
+# Ce qu'on fait : la zone reste ce qu'elle est, et c'est la LECTURE qui
+# descend d'une hauteur de ligne quand la premiere ligne est "Client:".
+#   - decalage 0 : on lit la zone telle quelle. Si la lecture ne donne
+#     aucune position ET que son texte contient "Client:" sans "Zone:",
+#     _HUD_CLIENT_CONFIRMATIONS fois de suite, on passe au decalage 1 ;
+#   - decalage 1 : on lit une hauteur plus bas. Si plus rien n'est lu
+#     pendant _HUD_ECHECS_AVANT_RETOUR lectures, on revient au decalage 0
+#     (la ligne Client a disparu, ou on est sur un ecran sans HUD) et la
+#     detection reprend de zero ;
+#   - decalage 1, CONTROLE : toutes les _HUD_CONTROLE_TOUS_LES lectures,
+#     on relit d'abord la premiere ligne. Si c'est une ligne "Zone:", la
+#     ligne Client n'est plus la et on revient au decalage 0 tout de
+#     suite. Sans ce controle, la lecture decalee tomberait sur la
+#     DEUXIEME ligne "Zone:" -- le container parent -- et donnerait une
+#     position fausse mais parfaitement plausible (le hangar au lieu du
+#     vaisseau), sans aucune erreur. Cout : une passe OCR de plus sur dix.
+#
+# Limite connue : le decalage vaut la HAUTEUR DE LA ZONE. C'est exact
+# pour la zone automatique (une hauteur = une ligne). Une zone tracee a
+# la main plus haute qu'une ligne descendra trop bas ; dans ce cas,
+# recalibrer la zone directement sur la ligne "Zone:".
+#
+# Une zone manuelle deja calee sur la ligne "Zone:" n'est pas concernee :
+# elle lit une position, le decalage reste a 0.
+_HUD_CLIENT_REGEX = re.compile(r"c[l1i|][il1|]e[nm]t\s*[:;.]", re.IGNORECASE)
+_HUD_ZONE_REGEX = re.compile(r"[z7][o0][a-z]{1,3}\s*[:;]", re.IGNORECASE)
+_HUD_CLIENT_CONFIRMATIONS = 2
+_HUD_ECHECS_AVANT_RETOUR = 8
+_HUD_CONTROLE_TOUS_LES = 10
+
+_hud_derniers_textes: list = []   # rempli par _process_coords_img
+_hud_decalage_lignes = 0          # 0 ou 1
+_hud_client_vus = 0               # lectures "Client:" consecutives
+_hud_echecs_decales = 0           # lectures vides consecutives, decale
+_hud_zone_cle = None              # geometrie de la zone suivie
+_hud_lectures_decalees = 0        # compteur pour le controle periodique
+
+
+def hud_decalage_lignes() -> int:
+    """Nombre de lignes dont la lecture est decalee vers le bas (0 ou 1)."""
+    return _hud_decalage_lignes
+
+
+def _hud_region_lecture(region):
+    """Zone reellement capturee : `region`, descendue du decalage courant.
+
+    Une zone dont la geometrie change (recalibrage, changement d'ecran)
+    remet le decalage a zero : ce qui valait pour l'ancienne ne dit rien
+    de la nouvelle.
+    """
+    global _hud_zone_cle, _hud_decalage_lignes
+    global _hud_client_vus, _hud_echecs_decales
+    try:
+        cle = (int(region["left"]), int(region["top"]),
+               int(region["width"]), int(region["height"]))
+    except Exception:
+        return region
+    if cle != _hud_zone_cle:
+        _hud_zone_cle = cle
+        _hud_decalage_lignes = 0
+        _hud_client_vus = 0
+        _hud_echecs_decales = 0
+    if not _hud_decalage_lignes:
+        return region
+    basse = dict(region)
+    basse["top"] = cle[1] + cle[3] * _hud_decalage_lignes
+    return basse
+
+
+def _hud_controler_premiere_ligne(region) -> None:
+    """Decalage actif : verifie de temps en temps que la premiere ligne
+    est toujours "Client:". Revient au decalage 0 si c'est une "Zone:".
+
+    Appele AVANT la lecture principale, jamais apres : _easy_ocr_image
+    remet a zero le drapeau _minus_was_restored, que la boucle du client
+    lit juste apres read_coords(). Une passe OCR placee apres la lecture
+    principale ecraserait ce drapeau.
+    """
+    global _hud_decalage_lignes, _hud_lectures_decalees
+    global _hud_client_vus, _hud_echecs_decales
+    if not _hud_decalage_lignes:
+        return
+    _hud_lectures_decalees += 1
+    if _hud_lectures_decalees < _HUD_CONTROLE_TOUS_LES:
+        return
+    _hud_lectures_decalees = 0
+    try:
+        texte = (ocr_texts_from_region(region) or {}).get("text") or ""
+    except Exception:
+        return   # controle impossible : on ne conclut rien
+    if _HUD_ZONE_REGEX.search(texte) and not _HUD_CLIENT_REGEX.search(texte):
+        _hud_decalage_lignes = 0
+        _hud_client_vus = 0
+        _hud_echecs_decales = 0
+        _logger("[HUD] la premiere ligne est de nouveau 'Zone:' : fin du "
+                "decalage de lecture")
+
+
+def _hud_suivre_ligne_client(resultat) -> None:
+    """Met a jour le decalage d'apres la lecture qui vient d'avoir lieu."""
+    global _hud_decalage_lignes, _hud_client_vus, _hud_echecs_decales
+    lu = bool(resultat) and resultat.get("x") is not None
+    if _hud_decalage_lignes == 0:
+        if lu:
+            _hud_client_vus = 0
+            return
+        texte = " ".join(str(t) for t in (_hud_derniers_textes or []))
+        if (_HUD_CLIENT_REGEX.search(texte)
+                and not _HUD_ZONE_REGEX.search(texte)):
+            _hud_client_vus += 1
+            if _hud_client_vus >= _HUD_CLIENT_CONFIRMATIONS:
+                _hud_decalage_lignes = 1
+                _hud_client_vus = 0
+                _hud_echecs_decales = 0
+                global _hud_lectures_decalees
+                _hud_lectures_decalees = 0
+                _logger("[HUD] ligne 'Client:' en tete du HUD : lecture "
+                        "decalee d'une ligne vers le bas")
+        else:
+            _hud_client_vus = 0
+        return
+    # Decalage actif.
+    if lu:
+        _hud_echecs_decales = 0
+        return
+    _hud_echecs_decales += 1
+    if _hud_echecs_decales >= _HUD_ECHECS_AVANT_RETOUR:
+        _hud_decalage_lignes = 0
+        _hud_echecs_decales = 0
+        _hud_client_vus = 0
+        _logger_dedup(
+            "hud_retour",
+            "[HUD] plus de position sous la ligne 'Client:' : retour a "
+            "la lecture de la premiere ligne",
+            value="retour", min_interval=60.0)
+
+
 def read_coords(region):
     """Capture la zone de l'ecran et lance le pipeline OCR."""
     """Retourne le dict avec zone/x/y/z/etc., ou None."""
     _ensure_imaging()
+    global _hud_derniers_textes
     try:
-        img = _capture_with_backoff(region)
-        return _process_coords_img(img)
+        # [HUD CLIENT 14/11/2026] La zone reste la reference (masque,
+        # hierarchie) ; seule la lecture descend si la premiere ligne est
+        # "Client:".
+        zone_lue = _hud_region_lecture(region)
+        if zone_lue is not region:
+            _hud_controler_premiere_ligne(region)
+            zone_lue = _hud_region_lecture(region)
+        _hud_derniers_textes = []
+        img = _capture_with_backoff(zone_lue)
+        resultat = _process_coords_img(img)
+        _hud_suivre_ligne_client(resultat)
+        # [BUILD 81 17/11/2026] Nom de zone par numero d'instance.
+        resultat = _memo_instance_appliquer(resultat)
+        return resultat
     except Exception as e:
         # Si c'est une erreur de capture deja loggee par _capture_with_backoff
         # (BitBlt, etc.), on ne re-logge pas en [COORDS ERR] : ce serait du

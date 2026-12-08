@@ -53,6 +53,7 @@ PHONE_GAMES = [c for c in (_imp(m, n) for (m, n) in _GAME_SPECS) if c is not Non
 UrgenceApp      = _imp("circusvoip_phone_urgence_app", "UrgenceApp")
 WalletApp       = _imp("circusvoip_phone_wallet",   "WalletApp")
 BlueprintsApp   = _imp("circusvoip_phone_blueprints", "BlueprintsApp")
+StarMapApp      = _imp("circusvoip_phone_carte",    "StarMapApp")
 SettingsApp     = _imp("circusvoip_phone_settings", "SettingsApp")
 GamesFolderApp  = _imp("circusvoip_phone_games",    "GamesFolderApp")
 PhotosApp       = _imp("circusvoip_phone_photos",   "PhotosApp")
@@ -72,6 +73,9 @@ if WalletApp is not None:
     PHONE_APPS.append(WalletApp)
 if BlueprintsApp is not None:
     PHONE_APPS.append(BlueprintsApp)
+# [STAR MAP 0.5] Carte 3D de Stanton, Pyro et Nyx (telephone et tablette).
+if StarMapApp is not None:
+    PHONE_APPS.append(StarMapApp)
 if GamesFolderApp is not None and PHONE_GAMES:
     PHONE_APPS.append(GamesFolderApp)
 

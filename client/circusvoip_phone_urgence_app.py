@@ -91,6 +91,19 @@ _SEP    = "#e6e8eb"
 _GRISE  = "#f1f3f4"
 _HALO   = "#000000"
 
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) :
+# circusvoip_phone_theme remplace ces globales par la palette du mode
+# choisi ; l'app est reconstruite a sa prochaine ouverture. Clair = les
+# valeurs ci-dessus, inchangees. Halo blanc en sombre (le noir y disparait).
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _CLAIR_TH = {"_BG": _BG, "_TXT": _TXT, "_MUTED": _MUTED, "_ACCENT": _ACCENT, "_VERT": _VERT, "_ROUGE": _ROUGE, "_ORANGE": _ORANGE, "_SEP": _SEP, "_GRISE": _GRISE, "_HALO": _HALO}
+    _SOMBRE_TH = {"_BG": "#0d1117", "_TXT": "#e6edf3", "_MUTED": "#9aa0a6", "_ACCENT": "#3b7cf0", "_VERT": "#3fb950", "_ROUGE": "#f85149", "_SEP": "#30363d", "_GRISE": "#21262d", "_HALO": "#ffffff", "_ORANGE": "#db8b3a"}
+    _palette_theme(globals(), _CLAIR_TH, _SOMBRE_TH)
+
 
 def _titre(txt):
     lbl = QLabel(txt)
@@ -113,6 +126,11 @@ def _petit(txt, couleur=_MUTED):
 def _zone_ocr():
     """Zone d'UNE ligne, resolue comme _init_zone_ocr() du client.
 
+    [0.5] D'abord celle que lit le service OCR, recopiee dans
+    state.zone_coords par la boucle de position : c'est elle que lit
+    /hierarchy, l'image du compte rendu doit montrer la meme. Puis, faute
+    de service, l'ordre historique ci-dessous.
+
     L'ordre compte, et il a coute une matinee le 12/08 : une zone
     calibree a la main n'a aucune raison de coincider avec
     l'heuristique. Chez l'utilisateur de reference, auto_ocr_zone()
@@ -120,6 +138,13 @@ def _zone_ocr():
     sur le second -- rien n'etait lisible, et la conclusion tiree de
     cette lecture vide etait fausse.
     """
+    try:
+        import circusvoip_core as core
+        z = getattr(core.state, "zone_coords", None)
+        if isinstance(z, dict) and "left" in z and "width" in z:
+            return dict(z), "service"
+    except Exception:
+        pass
     try:
         import circusvoip_core as core
         z = (core._load_client_cfg() or {}).get("zone_coords")
@@ -249,19 +274,27 @@ class _Captureur(QThread):
         t0 = time.time()
         try:
             import circusvoip_sc_ocr as ocr
+            import circusvoip_core as core
+            service = core._service_ocr()
         except Exception:
             self.fini.emit(None, "Module OCR indisponible.", "", False)
             return
-        ancien = getattr(ocr, "_logger", None)
-        try:
-            ocr.set_logger(lambda m: lignes.append(str(m)))
-        except Exception:
-            pass
+
+        # [0.5] La lecture se fait dans le service OCR, qui rend le journal
+        # de SA lecture : plus de logger du module detourne pendant la
+        # capture (revue du 28/11, point 12).
+        def _lire(double):
+            rep = service.hierarchie(double_lecture=double)
+            if not rep:
+                lignes.append("[URGENCE] service OCR injoignable, ou pas de "
+                              "zone a lire")
+                return None
+            lignes.extend(str(x) for x in (rep.get("journal") or []))
+            return rep.get("hierarchy")
+
         try:
             chemin_img = self._sauver_image(ocr, lignes)
-            hier = ocr.capture_hierarchy(self._zone, lines=self._lignes,
-                                         attempts=self._essais,
-                                         double_lecture=self._double)
+            hier = _lire(self._double)
             if hier is None and self._double:
                 # [13/08/2026] Repli sur une lecture unique.
                 #
@@ -277,18 +310,10 @@ class _Captureur(QThread):
                 lignes.append("[URGENCE] double lecture refusee "
                               "(joueur en mouvement ?) - repli sur une "
                               "lecture unique")
-                hier = ocr.capture_hierarchy(self._zone, lines=self._lignes,
-                                             attempts=self._essais,
-                                             double_lecture=False)
+                hier = _lire(False)
                 simple = hier is not None
         except Exception:
             lignes.append(traceback.format_exc())
-        finally:
-            try:
-                if ancien is not None:
-                    ocr.set_logger(ancien)
-            except Exception:
-                pass
         lignes.append(f"[URGENCE] lecture terminee en "
                       f"{time.time() - t0:.1f} s")
         self.fini.emit(hier, "\n".join(lignes), chemin_img, simple)
@@ -2168,6 +2193,21 @@ class UrgenceApp(PhoneApp):
             self._rendre()
             self._aller_etape(self._ETAPE_DEMANDE)
             self._pouls.start()
+
+    def peut_etre_reconstruite(self) -> bool:
+        """[0.5 04/12] Mode sombre : l'overlay reconstruit les apps a leur
+        prochaine ouverture apres une bascule clair/sombre. Pas celle-ci
+        tant qu'une demande vit (pouls, capture, mesure secouriste) : elle
+        avance en arriere-plan et la reconstruire la perdrait. Elle passera
+        au nouveau theme a une ouverture ulterieure, une fois au repos."""
+        for minuteur in (self._pouls, self._chrono, self._minuteur,
+                         self._decompte):
+            try:
+                if minuteur.isActive():
+                    return False
+            except Exception:
+                return False
+        return True
 
     def on_hide(self):
         # Le pouls continue volontairement : c'est lui qui fait avancer

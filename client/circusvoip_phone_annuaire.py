@@ -104,6 +104,37 @@ _ENTRANT = "#d93025"   # fleche basse : on m'a appele
 _VERT    = "#3fb950"
 _ROUGE   = "#e5484d"
 _SEP     = "#e6e8eb"
+# [0.5 04/12] Couleurs qui etaient ecrites en dur dans les styles.
+_GRIS_OFF     = "#c9ccd1"   # bouton desactive, contour de champ au repos
+_TOUCHE       = "#f2f3f5"   # touches du clavier, fond des croix
+_TOUCHE_APPUI = "#e2e4e8"   # touche enfoncee
+_AVATAR_FOND  = "#d7dade"   # avatar sans photo
+_BARRE_FOND   = "rgba(47,111,237,0.10)"   # barre d'onglets sous le curseur
+
+# [0.5 04/12] Mode sombre (bouton dans Parametres) : circusvoip_phone_theme
+# remplace ces globales par la palette du mode choisi. Clair = les valeurs
+# ci-dessus, inchangees. Sombre = celle des Parametres et de l'accueil.
+# Bleu un peu plus clair en sombre (#3b7cf0) : lisible comme texte sur le
+# fond (4,8:1) et sous du texte blanc (3,9:1, boutons en gras).
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _palette_theme(globals(), {
+        "_BG": _BG, "_TXT": _TXT, "_MUTED": _MUTED, "_ACCENT": _ACCENT,
+        "_SORTANT": _SORTANT, "_ENTRANT": _ENTRANT, "_VERT": _VERT,
+        "_ROUGE": _ROUGE, "_SEP": _SEP, "_GRIS_OFF": _GRIS_OFF,
+        "_TOUCHE": _TOUCHE, "_TOUCHE_APPUI": _TOUCHE_APPUI,
+        "_AVATAR_FOND": _AVATAR_FOND, "_BARRE_FOND": _BARRE_FOND,
+    }, {
+        "_BG": "#0d1117", "_TXT": "#e6edf3", "_MUTED": "#9aa0a6",
+        "_ACCENT": "#3b7cf0", "_SORTANT": "#3fb950", "_ENTRANT": "#f85149",
+        "_VERT": "#3fb950", "_ROUGE": "#f85149", "_SEP": "#30363d",
+        "_GRIS_OFF": "#3d444d", "_TOUCHE": "#21262d",
+        "_TOUCHE_APPUI": "#30363d", "_AVATAR_FOND": "#30363d",
+        "_BARRE_FOND": "rgba(59,124,240,0.18)",
+    })
 
 
 class _Avatar(QWidget):
@@ -143,7 +174,7 @@ class _Avatar(QWidget):
             y = (self._t - self._pix.height()) // 2
             p.drawPixmap(x, y, self._pix)
         else:
-            p.fillRect(0, 0, self._t, self._t, QColor("#d7dade"))
+            p.fillRect(0, 0, self._t, self._t, QColor(_AVATAR_FOND))
             p.setPen(QColor(_MUTED))
             f = p.font()
             f.setPointSize(max(8, int(self._t * 0.42)))
@@ -373,7 +404,7 @@ class _Onglets(QWidget):
         # sur le blanc de l'ecran, d'autant que la barre est deja soulignee
         # par le trait vert de l'onglet actif.
         self.setStyleSheet(
-            f"background:rgba(47,111,237,0.10);"
+            f"background:{_BARRE_FOND};"
             f"border:2px solid {_ACCENT};border-radius:8px;"
             if selected else
             "background:transparent;border:2px solid transparent;")
@@ -440,6 +471,11 @@ class AppelsApp(PhoneApp):
     APP_ID   = "appels"
     APP_NAME = "Appels"
     APP_ICON = "\u260e"
+    # [0.5] Tablette (04/12, proposition B) : clavier a gauche, historique
+    # a droite, les deux visibles, sans onglets. Separation a 40 %, comme
+    # Messagerie et Blueprints (jamais moins que la largeur du telephone).
+    TABLETTE = True
+    PART_CLAVIER_TABLETTE = 0.40
 
     def __init__(self, screen_w, screen_h, screen_radius, services, parent=None):
         super().__init__(screen_w, screen_h, screen_radius, services, parent)
@@ -451,11 +487,39 @@ class AppelsApp(PhoneApp):
         self._idx_hist = 0
         self._action = 0
         self._nav_shown = True
+        # [0.5] Tablette : forme en cours, et zone du curseur D-pad
+        # (False = clavier, True = historique).
+        self._forme_tablette = False
+        self._zone_hist = False
+        self._clavier_centre = False
         self.setStyleSheet(f"background:{_BG};")
 
-        v = QVBoxLayout(self)
+        # [0.5] Rangee : la colonne du telephone (titre, onglets, clavier,
+        # historique), puis en tablette seulement un trait et le panneau
+        # de l'historique. Sur le telephone les deux derniers restent
+        # caches : rien ne change.
+        racine = QHBoxLayout(self)
+        racine.setContentsMargins(0, 0, 0, 0)
+        racine.setSpacing(0)
+        self._colonne = QWidget()
+        racine.addWidget(self._colonne, 1)
+        self._sep_hist = QFrame()
+        self._sep_hist.setFixedWidth(1)
+        self._sep_hist.setStyleSheet(f"background:{_SEP};border:none;")
+        self._sep_hist.hide()
+        racine.addWidget(self._sep_hist)
+        self._panneau_hist = QWidget()
+        self._lay_panneau_hist = QVBoxLayout(self._panneau_hist)
+        self._lay_panneau_hist.setContentsMargins(8, 6, 8, 8)
+        self._lay_panneau_hist.setSpacing(4)
+        self._lay_panneau_hist.addWidget(_titre("Historique"))
+        self._panneau_hist.hide()
+        racine.addWidget(self._panneau_hist, 1)
+
+        v = QVBoxLayout(self._colonne)
         v.setContentsMargins(8, 6, 8, 8)
         v.setSpacing(4)
+        self._v = v
         v.addWidget(_titre("Appels"))
 
         self._onglets = _Onglets(["Clavier", "Historique"], self._changer_onglet)
@@ -464,6 +528,7 @@ class AppelsApp(PhoneApp):
         # --- page clavier ---
         self._page_clavier = QWidget()
         vc = QVBoxLayout(self._page_clavier)
+        self._vc = vc                  # [0.5] centrage vertical en tablette
         vc.setContentsMargins(0, 8, 0, 0)
         vc.setSpacing(6)
 
@@ -520,7 +585,7 @@ class AppelsApp(PhoneApp):
         self._btn_appeler.setStyleSheet(
             f"QPushButton{{background:{_VERT};color:white;border:none;"
             f"border-radius:6px;padding:8px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
         self._btn_appeler.clicked.connect(self._appeler)
         vc.addWidget(self._btn_appeler)
         vc.addStretch(1)
@@ -533,6 +598,136 @@ class AppelsApp(PhoneApp):
 
         self._rafraichir_saisie()
 
+    # --- [0.5] Tablette : clavier a gauche, historique a droite ---
+
+    def _en_tablette(self) -> bool:
+        """Vrai quand l'app est nettement plus large qu'un ecran de
+        telephone : la tablette lui donne toute sa largeur."""
+        return self.width() > self._screen_w * 1.5
+
+    def _largeur_clavier(self) -> int:
+        return max(self._screen_w,
+                   int(self.width() * self.PART_CLAVIER_TABLETTE))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self._en_tablette() != self._forme_tablette:
+            self._appliquer_forme(self._en_tablette())
+        elif self._forme_tablette:
+            self._colonne.setFixedWidth(self._largeur_clavier())
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # Tablette : l'historique est toujours a l'ecran. Un appel passe
+        # ou recu pendant que l'ecran d'appel le cachait doit y figurer au
+        # retour (_record_call ne rafraichit aucune app).
+        if self._forme_tablette:
+            self._construire_historique()
+
+    def _appliquer_forme(self, tablette: bool):
+        """Range l'historique dans le panneau de droite (tablette) ou le
+        remet sous le clavier, derriere son onglet (telephone). Le curseur
+        suit : sur une ligne de l'historique, il y reste."""
+        self._forme_tablette = tablette
+        ph = self._lay_panneau_hist
+        if tablette:
+            self._zone_hist = (self._onglets.courant() == 1
+                               and self._idx_hist >= 0)
+            if self._cible < 0:
+                self._cible = 0
+            self._v.removeWidget(self._sc_hist)
+            ph.addWidget(self._sc_hist, 1)
+            self._onglets.hide()
+            self._page_clavier.setVisible(True)
+            self._sc_hist.setVisible(True)
+            self._colonne.setFixedWidth(self._largeur_clavier())
+            if not self._clavier_centre:
+                self._vc.insertStretch(0, 1)
+                self._clavier_centre = True
+            for b in self._touches.values():
+                b.setMinimumHeight(40)
+            self._sep_hist.show()
+            self._panneau_hist.show()
+        else:
+            zone_hist = self._zone_hist
+            self._zone_hist = False
+            ph.removeWidget(self._sc_hist)
+            self._v.addWidget(self._sc_hist, 1)
+            self._colonne.setMinimumWidth(0)
+            self._colonne.setMaximumWidth(16777215)
+            if self._clavier_centre:
+                self._vc.takeAt(0)
+                self._clavier_centre = False
+            for b in self._touches.values():
+                b.setMinimumHeight(30)
+            self._sep_hist.hide()
+            self._panneau_hist.hide()
+            self._onglets.show()
+            # Onglet du telephone : celui ou etait le curseur.
+            self._onglets._courant = 1 if zone_hist else 0
+            self._onglets._peindre()
+            self._page_clavier.setVisible(not zone_hist)
+            self._sc_hist.setVisible(zone_hist)
+        # Lignes reconstruites a la forme voulue (larges ou du telephone).
+        self._construire_historique()
+        self._rafraichir_saisie()
+        self._peindre_cible()
+        self._peindre_historique()
+
+    def _nav_tablette(self, direction: str) -> bool:
+        """[0.5] D-pad en tablette, sans onglets. Le curseur demarre sur le
+        champ numero, comme sur le telephone. Clavier : haut/bas entre le
+        champ et Appeler, droite passe a l'historique. Historique :
+        haut/bas de ligne en ligne, gauche/droite entre Appeler et
+        Ajouter, gauche sur Appeler revient au clavier."""
+        n = len(self._lignes_hist)
+        if not self._zone_hist:
+            if direction == "up":
+                self._cible = 0
+            elif direction == "down":
+                self._cible = 1
+            elif direction == "right":
+                if n:
+                    self._zone_hist = True
+                    self._idx_hist = min(max(self._idx_hist, 0), n - 1)
+                    self._action = 0
+                    self._ensure_hist_visible()
+            elif direction == "enter":
+                if self._cible == 0:
+                    self._entrer_dans_champ()
+                elif self._btn_appeler.isEnabled():
+                    self._appeler()
+                return True
+            elif direction != "left":
+                return False
+        else:
+            if direction == "up":
+                if self._idx_hist > 0:
+                    self._idx_hist -= 1
+                self._action = 0
+            elif direction == "down":
+                if self._idx_hist < n - 1:
+                    self._idx_hist += 1
+                self._action = 0
+            elif direction == "right":
+                if self._action < self._nb_actions(self._idx_hist) - 1:
+                    self._action += 1
+            elif direction == "left":
+                if self._action > 0:
+                    self._action -= 1
+                else:
+                    self._zone_hist = False
+            elif direction == "enter":
+                if 0 <= self._idx_hist < n:
+                    self._lignes_hist[self._idx_hist].declencher(self._action)
+                return True
+            else:
+                return False
+            self._ensure_hist_visible()
+        self._peindre_cible()
+        self._peindre_historique()
+        return True
+
     # --- clavier ---
 
     def _touche(self, texte: str) -> QPushButton:
@@ -540,9 +735,9 @@ class AppelsApp(PhoneApp):
         b.setCursor(Qt.PointingHandCursor)
         b.setMinimumHeight(30)
         b.setStyleSheet(
-            f"QPushButton{{background:#f2f3f5;color:{_TXT};border:none;"
+            f"QPushButton{{background:{_TOUCHE};color:{_TXT};border:none;"
             f"border-radius:6px;font-size:13pt;}}"
-            f"QPushButton:pressed{{background:#e2e4e8;}}")
+            f"QPushButton:pressed{{background:{_TOUCHE_APPUI};}}")
         if texte == "\u232b":
             b.clicked.connect(self._effacer)
         else:
@@ -588,9 +783,9 @@ class AppelsApp(PhoneApp):
         try:
             from PySide6.QtCore import QTimer
             QTimer.singleShot(120, lambda bb=b: bb.setStyleSheet(
-                f"QPushButton{{background:#f2f3f5;color:{_TXT};border:none;"
+                f"QPushButton{{background:{_TOUCHE};color:{_TXT};border:none;"
                 f"border-radius:6px;font-size:13pt;}}"
-                f"QPushButton:pressed{{background:#e2e4e8;}}"))
+                f"QPushButton:pressed{{background:{_TOUCHE_APPUI};}}"))
         except Exception:
             pass
 
@@ -664,6 +859,9 @@ class AppelsApp(PhoneApp):
             self._idx_hist = -1
             self._action = 0
             self._nav_shown = True
+            if self._zone_hist:            # [0.5] tablette : rien a droite
+                self._zone_hist = False
+                self._peindre_cible()
             self._peindre_historique()
             return
         self._numeros_hist = []
@@ -672,8 +870,17 @@ class AppelsApp(PhoneApp):
             self._lay_hist.insertWidget(self._lay_hist.count() - 1, w)
             self._lignes_hist.append(w)
             self._numeros_hist.append(str(e.get("numero", "") or ""))
-        self._idx_hist = 0
-        self._action = 0
+        if self._forme_tablette:
+            # [0.5] Tablette : l'historique est reconstruit a chaque
+            # rafraichissement (message recu, retour d'un appel...) alors
+            # qu'il est a l'ecran : le curseur reste sur sa ligne.
+            self._idx_hist = min(max(self._idx_hist, 0),
+                                 len(self._lignes_hist) - 1)
+            if self._action >= self._nb_actions(self._idx_hist):
+                self._action = 0
+        else:
+            self._idx_hist = 0
+            self._action = 0
         self._nav_shown = True
         self._peindre_historique()
 
@@ -733,12 +940,35 @@ class AppelsApp(PhoneApp):
         ligne_titre.addWidget(fleche)
         lbl = QLabel(etiquette)
         lbl.setStyleSheet(f"color:{_TXT};font-size:10pt;background:transparent;")
-        ligne_titre.addWidget(lbl, stretch=1)
+        # [0.5] Tablette : la place sert a lire. Numero apres le nom quand
+        # le contact est connu, heure dans sa propre colonne (plus bas).
+        large = self._forme_tablette
+        ligne_titre.addWidget(lbl, stretch=0 if large else 1)
+        if large:
+            if connu:
+                lbl_num = QLabel(num)
+                lbl_num.setStyleSheet(
+                    f"color:{_MUTED};font-size:9pt;background:transparent;")
+                ligne_titre.addWidget(lbl_num)
+            ligne_titre.addStretch(1)
         colonne.addLayout(ligne_titre)
-        sous = QLabel(self._sous_titre(e))
+        sous = QLabel(self._sous_titre(e, avec_heure=not large))
         sous.setStyleSheet(f"color:{_MUTED};font-size:8pt;background:transparent;")
+        # [0.5 04/12] Retour a la ligne permis. Un sous-titre date
+        # (« Entrant · refusé · 03/12 18:27 ») ne tenait pas sur une ligne
+        # de telephone : sa largeur minimale elargissait TOUTE la liste,
+        # qui debordait a droite -- boutons verts et « Ajouter » coupes
+        # sur chaque ligne. Il passe sur deux lignes a la place.
+        sous.setWordWrap(True)
         colonne.addWidget(sous)
         h.addLayout(colonne, stretch=1)
+        if large:
+            quand = QLabel(self._quand(e))
+            quand.setFixedWidth(84)
+            quand.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            quand.setStyleSheet(
+                f"color:{_MUTED};font-size:9pt;background:transparent;")
+            h.addWidget(quand)
 
         # Bouton APPELER, toujours present : rappeler depuis l'historique
         # est l'action la plus frequente.
@@ -751,6 +981,19 @@ class AppelsApp(PhoneApp):
         # proposer d'ajouter un contact connu n'aurait pas de sens. La
         # ligne a donc 1 ou 2 actions selon le cas, et gauche/droite
         # circule entre celles qui existent.
+        # [0.5] Tablette : la case d'« Ajouter » a toujours sa largeur,
+        # bouton ou non, pour que les boutons verts restent alignes.
+        case = h
+        if large:
+            boite = QWidget()
+            boite.setFixedWidth(76)
+            # Sinon elle prend le fond vert de la ligne selectionnee (regle
+            # de style de la ligne, heritee) et le double.
+            boite.setStyleSheet("background:transparent;")
+            case = QHBoxLayout(boite)
+            case.setContentsMargins(0, 0, 0, 0)
+            case.addStretch(1)
+            h.addWidget(boite)
         if not connu:
             b_add = _BoutonAction(
                 "Ajouter",
@@ -758,7 +1001,7 @@ class AppelsApp(PhoneApp):
                 f"border:1px solid {_ACCENT};border-radius:10px;"
                 f"padding:3px 10px;font-size:8pt;}}")
             b_add.clicked.connect(lambda _=False, n=num: self._ajouter(n))
-            h.addWidget(b_add)
+            case.addWidget(b_add)
             ligne.ajouter_action(b_add, lambda n=num: self._ajouter(n))
 
         return ligne
@@ -772,7 +1015,7 @@ class AppelsApp(PhoneApp):
                 pass
 
     @staticmethod
-    def _sous_titre(e: dict) -> str:
+    def _sous_titre(e: dict, avec_heure: bool = True) -> str:
         sens = "Sortant" if e.get("sens") == "out" else "Entrant"
         issue = {
             "answered": "",
@@ -780,6 +1023,13 @@ class AppelsApp(PhoneApp):
             "declined": " · refusé",
             "busy": " · occupé",
         }.get(str(e.get("issue", "")), "")
+        # [0.5] Sans l'heure : en tablette elle a sa propre colonne.
+        quand = AppelsApp._quand(e) if avec_heure else ""
+        return f"{sens}{issue}" + (f" · {quand}" if quand else "")
+
+    @staticmethod
+    def _quand(e: dict) -> str:
+        """Heure de l'appel : 11:03 aujourd'hui, 03/12 11:03 avant."""
         quand = ""
         ts = e.get("ts")
         if ts:
@@ -793,7 +1043,7 @@ class AppelsApp(PhoneApp):
                          else time.strftime("%d/%m ", t) + hm)
             except Exception:
                 quand = ""
-        return f"{sens}{issue}" + (f" · {quand}" if quand else "")
+        return quand
 
     def _ajouter(self, numero: str):
         fn = getattr(self.services, "ouvrir_ajout_contact", None)
@@ -849,6 +1099,8 @@ class AppelsApp(PhoneApp):
             elif direction == "esc" and not self._ed_num.text():
                 self._sortir_du_champ()
             return True
+        if self._forme_tablette:
+            return self._nav_tablette(direction)
         if self._onglets.courant() == 1:
             return self._nav_historique(direction)
         # Onglet Clavier. Cibles, de haut en bas :
@@ -915,6 +1167,9 @@ class AppelsApp(PhoneApp):
                 if ev.type() == QEvent.FocusIn:
                     self._dans_champ = True
                     self._cible = 0
+                    if self._zone_hist:        # [0.5] clic dans le champ
+                        self._zone_hist = False
+                        self._peindre_historique()
                     self._peindre_cible()
                 elif ev.type() == QEvent.FocusOut:
                     self._dans_champ = False
@@ -996,21 +1251,23 @@ class AppelsApp(PhoneApp):
         """Liseré sur la cible : sans reperage visuel, la navigation au
         clavier serait aveugle."""
         actif = self._dans_champ
+        # [0.5] Tablette, curseur dans l'historique : aucun liseré ici.
+        c = None if (self._forme_tablette and self._zone_hist) else self._cible
         try:
-            self._onglets.set_nav_highlight(self._cible < 0)
+            self._onglets.set_nav_highlight(c is not None and c < 0)
         except Exception:
             pass
         self._ed_num.setStyleSheet(
             f"QLineEdit{{background:{_BG};color:{_TXT};font-size:20pt;"
             f"font-weight:600;letter-spacing:2px;padding:2px;"
             f"border:2px solid "
-            f"{_VERT if actif else (_ACCENT if self._cible == 0 else 'transparent')};"
+            f"{_VERT if actif else (_ACCENT if c == 0 else 'transparent')};"
             f"border-radius:6px;}}")
         self._btn_appeler.setStyleSheet(
             f"QPushButton{{background:{_VERT};color:white;"
-            f"border:{'2px solid ' + _ACCENT if self._cible == 1 else 'none'};"
+            f"border:{'2px solid ' + _ACCENT if c == 1 else 'none'};"
             f"border-radius:6px;padding:8px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
 
     def _peindre_historique(self):
         """[AUDIT 02/08/2026] Passe par set_nav_highlight comme les listes
@@ -1019,8 +1276,12 @@ class AppelsApp(PhoneApp):
         (WA_StyledBackground, cf _LigneNav)."""
         for i, w in enumerate(self._lignes_hist):
             try:
+                # [0.5] Tablette : la ligne n'est surlignee que si le
+                # curseur est dans l'historique (sinon il est au clavier).
                 w.set_nav_highlight(
-                    self._nav_shown and i == self._idx_hist, self._action)
+                    self._nav_shown and i == self._idx_hist
+                    and (self._zone_hist or not self._forme_tablette),
+                    self._action)
             except Exception:
                 pass
         try:
@@ -1043,6 +1304,15 @@ class AppelsApp(PhoneApp):
         if self._dans_champ:
             self._sortir_du_champ()
             return True
+        if self._forme_tablette:
+            # [0.5] Depuis l'historique, Retour ramene au clavier (sur le
+            # telephone : de l'onglet Historique a l'onglet Clavier).
+            if self._zone_hist:
+                self._zone_hist = False
+                self._peindre_cible()
+                self._peindre_historique()
+                return True
+            return False
         if self._onglets.courant() == 1:
             self._onglets.selectionner(0)
             self._cible = 0
@@ -1053,7 +1323,11 @@ class AppelsApp(PhoneApp):
     # --- cycle de vie ---
 
     def on_show(self):
-        if self._onglets.courant() == 1:
+        if self._forme_tablette:
+            # [0.5] Clavier et historique sont tous deux a l'ecran.
+            self._construire_historique()
+            self._rafraichir_saisie()
+        elif self._onglets.courant() == 1:
             self._construire_historique()
         else:
             self._rafraichir_saisie()
@@ -1129,7 +1403,7 @@ class ContactsApp(PhoneApp):
         self._btn_ajouter.setStyleSheet(
             f"QPushButton{{background:{_ACCENT};color:white;border:none;"
             f"border-radius:6px;padding:9px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
         self._btn_ajouter.clicked.connect(self._ajouter)
         va.addWidget(self._btn_ajouter)
         self._page_ajout.setVisible(False)
@@ -1147,7 +1421,7 @@ class ContactsApp(PhoneApp):
     @staticmethod
     def _style_champ() -> str:
         return (f"QLineEdit{{background:{_BG};color:{_TXT};"
-                f"border:1px solid #c9ccd1;border-radius:4px;"
+                f"border:1px solid {_GRIS_OFF};border-radius:4px;"
                 f"padding:6px;font-size:10pt;}}")
 
     # --- liste ---
@@ -1490,7 +1764,7 @@ class ContactsApp(PhoneApp):
         for i, w in enumerate((self._ed_nom, self._ed_num)):
             selectionne = (self._cible == i)
             couleur = (_VERT if (actif and selectionne)
-                       else (_ACCENT if selectionne else "#c9ccd1"))
+                       else (_ACCENT if selectionne else _GRIS_OFF))
             epaisseur = 2 if selectionne else 1
             w.setStyleSheet(
                 f"QLineEdit{{background:{_BG};color:{_TXT};"
@@ -1500,7 +1774,7 @@ class ContactsApp(PhoneApp):
             f"QPushButton{{background:{_ACCENT};color:white;"
             f"border:{'2px solid ' + _TXT if self._cible == 2 else 'none'};"
             f"border-radius:6px;padding:9px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
 
     def _peindre_liste(self):
         for i, w in enumerate(self._lignes):
@@ -1540,6 +1814,14 @@ class ContactsApp(PhoneApp):
 #  Messagerie : liste des conversations + nouvelle conversation
 # ======================================================================
 
+# [0.5 04/12] Avertissement de la confirmation « quitter le groupe ». La
+# page de confirmation sert aussi a supprimer une conversation : chacune
+# remet son texte en l'ouvrant.
+_TEXTE_QUITTER_GROUPE = ("Les autres membres en seront informés. Vous ne "
+                         "pourrez pas revenir : un groupe ne se rejoint "
+                         "pas.")
+
+
 class MessagerieApp(PhoneApp):
     """Liste des CONVERSATIONS, et rien d'autre.
 
@@ -1576,6 +1858,13 @@ class MessagerieApp(PhoneApp):
     APP_ID   = "messagerie"
     APP_NAME = "Messagerie"
     APP_ICON = "\u2709"
+    # [0.5] Tablette (04/12) : conversations a gauche, conversation
+    # ouverte a droite. L'app ne fait que reserver la place de droite
+    # (panneau_conversation) ; l'ecran de conversation de l'overlay, le
+    # meme que sur le telephone, y est pose par la tablette
+    # (circusvoip_phone_tablette.Tablette.ancrer_conversation).
+    TABLETTE = True
+    PART_LISTE_TABLETTE = 0.40
 
     def __init__(self, screen_w, screen_h, screen_radius, services, parent=None):
         super().__init__(screen_w, screen_h, screen_radius, services, parent)
@@ -1605,10 +1894,13 @@ class MessagerieApp(PhoneApp):
         self._action = 0
         # Confirmation en cours : identifiant du groupe, ou "".
         self._confirm_gid = ""
+        # [0.5 04/12] Ou numero de la conversation a supprimer, ou "".
+        self._confirm_num = ""
 
         v = QVBoxLayout(self)
         v.setContentsMargins(8, 6, 8, 8)
         v.setSpacing(6)
+        self._v = v                 # [0.5] marge droite en tablette
         v.addWidget(_titre("Messagerie"))
 
         # Section 1 : amorcer une conversation.
@@ -1752,7 +2044,8 @@ class MessagerieApp(PhoneApp):
         self._lbl_conf.setAlignment(Qt.AlignCenter)
         self._lbl_conf.setStyleSheet(f"color:{_TXT};font-size:11pt;")
         vc.addWidget(self._lbl_conf)
-        _lbl_av = QLabel("Les autres membres en seront informés. Vous ne "
+        self._lbl_conf_av = _lbl_av = QLabel(
+                         "Les autres membres en seront informés. Vous ne "
                          "pourrez pas revenir : un groupe ne se rejoint "
                          "pas.")
         _lbl_av.setWordWrap(True)
@@ -1773,6 +2066,75 @@ class MessagerieApp(PhoneApp):
 
         self._peindre_boutons()
         self._construire_liste()
+
+        # [0.5] Tablette : trait et place de la conversation, hors
+        # layout (poses par _placer_panneau). Caches sur le telephone.
+        self._forme_tablette = False
+        self._sep_conv = QFrame(self)
+        self._sep_conv.setStyleSheet(f"background:{_SEP};")
+        self._sep_conv.hide()
+        self._panneau_conv = QWidget(self)
+        _pc = QVBoxLayout(self._panneau_conv)
+        _pc.setContentsMargins(24, 24, 24, 24)
+        # Message d'attente, cache par la tablette quand une
+        # conversation est posee dessus (son fond est transparent).
+        self._attente = _message_vide(
+            "Choisissez une conversation dans la liste.")
+        _pc.addWidget(self._attente, 0, Qt.AlignCenter)
+        self._panneau_conv.hide()
+
+    # --- [0.5] Tablette : conversations a gauche, conversation a droite ---
+
+    def _en_tablette(self) -> bool:
+        return self.width() > self._screen_w * 1.5
+
+    def largeur_liste(self) -> int:
+        """Largeur de la colonne des conversations (jamais moins que
+        l'ecran du telephone)."""
+        return max(self._screen_w, int(self.width() * self.PART_LISTE_TABLETTE))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self._en_tablette() != self._forme_tablette:
+            self._appliquer_forme(self._en_tablette())
+        elif self._forme_tablette:
+            self._placer_panneau()
+
+    def _appliquer_forme(self, tablette: bool):
+        self._forme_tablette = tablette
+        if tablette:
+            self._placer_panneau()
+            self._sep_conv.show()
+            self._panneau_conv.show()
+        else:
+            self._v.setContentsMargins(8, 6, 8, 8)
+            self._sep_conv.hide()
+            self._panneau_conv.hide()
+
+    def _placer_panneau(self):
+        g = self.largeur_liste()
+        self._v.setContentsMargins(8, 6, 8 + self.width() - g, 8)
+        self._sep_conv.setGeometry(g, 0, 1, self.height())
+        self._panneau_conv.setGeometry(g + 1, 0, max(0, self.width() - g - 1),
+                                       self.height())
+
+    def panneau_conversation(self):
+        """Place de la conversation (tablette), ou None (telephone)."""
+        if self._en_tablette() != self._forme_tablette:
+            self._appliquer_forme(self._en_tablette())
+        return self._panneau_conv if self._forme_tablette else None
+
+    def marquer_conversation(self, numero: str):
+        """Tablette : la conversation ouverte a droite devient la ligne
+        selectionnee a gauche."""
+        if not self._forme_tablette or numero not in self._numeros:
+            return
+        self._idx = self._numeros.index(numero)
+        self._sur_bouton = False
+        self._action = 0
+        self._ensure_visible()
+        self._peindre_boutons()
+        self._peindre_liste()
 
     # --- [GROUPES 19/08/2026] groupes ---
 
@@ -1805,6 +2167,13 @@ class MessagerieApp(PhoneApp):
     # --- liste ---
 
     def _construire_liste(self):
+        # [0.5] Tablette : la selection suit son NUMERO quand la liste
+        # change d'ordre (message recu) ; c'est souvent la conversation
+        # ouverte a droite.
+        _nums = getattr(self, "_numeros", [])
+        _i = getattr(self, "_idx", 0)
+        avant = (_nums[_i] if getattr(self, "_forme_tablette", False)
+                 and 0 <= _i < len(_nums) else None)
         _vider(self._lay_liste)
         self._lignes = []
         self._numeros = []
@@ -1829,6 +2198,8 @@ class MessagerieApp(PhoneApp):
             self._lay_liste.insertWidget(self._lay_liste.count() - 1, w)
             self._lignes.append(w)
             self._numeros.append(num)
+        if avant in self._numeros:
+            self._idx = self._numeros.index(avant)
         self._idx = min(self._idx, max(0, len(self._lignes) - 1))
         self._peindre_liste()
 
@@ -1855,6 +2226,7 @@ class MessagerieApp(PhoneApp):
 
         ligne = _LigneNav(numero)
         ligne.sig_clic.connect(self._ouvrir_conversation)
+        croix = None          # [0.5 04/12] posee en dernier, apres la pastille
         h = QHBoxLayout(ligne)
         h.setContentsMargins(6, 5, 6, 5)
         h.setSpacing(8)
@@ -1909,14 +2281,14 @@ class MessagerieApp(PhoneApp):
                 # surface franche a viser a la souris.
                 b_out = _BoutonAction(
                     "\u2715",
-                    f"QPushButton{{background:#f2f3f5;color:{_ROUGE};"
+                    f"QPushButton{{background:{_TOUCHE};color:{_ROUGE};"
                     f"border:none;border-radius:16px;font-size:14pt;"
                     f"font-weight:700;}}")
                 b_out.setFixedSize(QSize(32, 32))
                 gid = str(groupe.get("id") or "")
                 b_out.clicked.connect(
                     lambda _=False, g=gid: self._demander_sortie(g))
-                h.addWidget(b_out)
+                croix = b_out                # posee apres la pastille
                 ligne.ajouter_action(
                     b_out, lambda g=gid: self._demander_sortie(g))
         else:
@@ -1925,6 +2297,23 @@ class MessagerieApp(PhoneApp):
                 f"color:{_TXT};font-size:10pt;background:transparent;"
                 f"font-weight:{'700' if non_lu else '400'};")
             h.addWidget(lbl, stretch=1)
+            # [0.5 04/12] Croix « supprimer la conversation » (Kainan).
+            # Meme forme et meme place que la croix « quitter » d'un
+            # groupe, et declaree comme action de la ligne : droite puis
+            # Entree au D-pad. Absente si le client ne fournit pas le
+            # service.
+            if getattr(self.services, "supprimer_conversation", None) is not None:
+                b_sup = _BoutonAction(
+                    "\u2715",
+                    f"QPushButton{{background:{_TOUCHE};color:{_ROUGE};"
+                    f"border:none;border-radius:16px;font-size:14pt;"
+                    f"font-weight:700;}}")
+                b_sup.setFixedSize(QSize(32, 32))
+                b_sup.clicked.connect(
+                    lambda _=False, n=numero: self._demander_suppression(n))
+                croix = b_sup                # posee apres la pastille
+                ligne.ajouter_action(
+                    b_sup, lambda n=numero: self._demander_suppression(n))
 
         if non_lu:
             # Pastille de non-lu, comme sur l'ecran natif.
@@ -1933,6 +2322,10 @@ class MessagerieApp(PhoneApp):
             pastille.setStyleSheet(
                 f"background:{_ROUGE};border-radius:4px;")
             h.addWidget(pastille)
+        if croix is not None:
+            # [0.5 04/12] Toutes les croix au bord droit, alignees d'une
+            # ligne a l'autre, pastille de non-lu ou pas.
+            h.addWidget(croix)
 
         return ligne
 
@@ -1975,13 +2368,13 @@ class MessagerieApp(PhoneApp):
         self._ed_nom.setStyleSheet(
             f"QLineEdit{{background:{_BG};color:{_TXT};font-size:11pt;"
             f"padding:6px;border:2px solid "
-            f"{_VERT if actif_nom else (_ACCENT if cg == 0 else '#c9ccd1')};"
+            f"{_VERT if actif_nom else (_ACCENT if cg == 0 else _GRIS_OFF)};"
             f"border-radius:4px;}}")
         self._btn_creer.setStyleSheet(
             f"QPushButton{{background:{_ACCENT};color:white;"
             f"border:{'2px solid ' + _TXT if cg == 2 else 'none'};"
             f"border-radius:6px;padding:9px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
         actif = self._dans_champ
         cf = self._cible_form
         # La fleche du combo est fournie explicitement : le theme global
@@ -1991,17 +2384,17 @@ class MessagerieApp(PhoneApp):
         self._cmb.setStyleSheet(
             f"QComboBox{{background:{_BG};color:{_TXT};font-size:10pt;"
             f"padding:5px;border:2px solid "
-            f"{_ACCENT if cf == 0 else '#c9ccd1'};border-radius:4px;}}")
+            f"{_ACCENT if cf == 0 else _GRIS_OFF};border-radius:4px;}}")
         self._ed_num.setStyleSheet(
             f"QLineEdit{{background:{_BG};color:{_TXT};font-size:14pt;"
             f"padding:6px;border:2px solid "
-            f"{_VERT if actif else (_ACCENT if cf == 1 else '#c9ccd1')};"
+            f"{_VERT if actif else (_ACCENT if cf == 1 else _GRIS_OFF)};"
             f"border-radius:4px;}}")
         self._btn_demarrer.setStyleSheet(
             f"QPushButton{{background:{_ACCENT};color:white;"
             f"border:{'2px solid ' + _TXT if cf == 2 else 'none'};"
             f"border-radius:6px;padding:9px;font-size:10pt;font-weight:700;}}"
-            f"QPushButton:disabled{{background:#c9ccd1;}}")
+            f"QPushButton:disabled{{background:{_GRIS_OFF};}}")
 
     def _ensure_visible(self):
         try:
@@ -2352,11 +2745,47 @@ class MessagerieApp(PhoneApp):
         except Exception:
             pass
         self._confirm_gid = gid
+        self._confirm_num = ""
         # Cadrage par defaut sur « Annuler » : sur une action
         # irreversible, une touche Entree tapee trop vite ne doit pas la
         # declencher.
         self._conf_idx = 1
         self._lbl_conf.setText(f"Quitter « {nom} » ?")
+        # [0.5 04/12] Page partagee avec la suppression d'une
+        # conversation : ses textes sont remis a chaque ouverture.
+        self._lbl_conf_av.setText(_TEXTE_QUITTER_GROUPE)
+        self._btn_conf_oui.setText("Quitter le groupe")
+        self._sc_liste.setVisible(False)
+        self._page_conf.setVisible(True)
+        self._peindre_conf()
+
+    def _demander_suppression(self, numero: str):
+        """[0.5 04/12] Confirmation avant d'effacer une conversation
+        directe (Kainan).
+
+        Meme page que « quitter le groupe » : une croix sur chaque ligne
+        se clique facilement par erreur, et l'effacement est definitif --
+        les messages ne sont gardes nulle part ailleurs sur ce PC.
+        """
+        numero = str(numero or "")
+        if not numero:
+            return
+        nom = numero
+        rep = getattr(self.services, "repertoire", None)
+        if rep is not None:
+            try:
+                nom = rep.afficher(numero) or numero
+            except Exception:
+                pass
+        self._confirm_gid = ""
+        self._confirm_num = numero
+        self._conf_idx = 1                  # sur « Annuler », comme pour un groupe
+        self._lbl_conf.setText(f"Supprimer la conversation avec « {nom} » ?")
+        self._lbl_conf_av.setText(
+            "Les messages sont effacés de ce PC seulement : votre "
+            "correspondant garde les siens. S'il vous écrit de nouveau, "
+            "la conversation réapparaît.")
+        self._btn_conf_oui.setText("Supprimer la conversation")
         self._sc_liste.setVisible(False)
         self._page_conf.setVisible(True)
         self._peindre_conf()
@@ -2364,6 +2793,7 @@ class MessagerieApp(PhoneApp):
     def _annuler_sortie(self):
         """Referme la confirmation sans rien envoyer."""
         self._confirm_gid = ""
+        self._confirm_num = ""
         self._page_conf.setVisible(False)
         self._sc_liste.setVisible(True)
         self._peindre_boutons()
@@ -2376,7 +2806,20 @@ class MessagerieApp(PhoneApp):
         reapparaitre si l'envoi echouait.
         """
         gid = self._confirm_gid
+        num = self._confirm_num
         self._annuler_sortie()
+        if num:
+            # [0.5 04/12] Suppression d'une conversation directe : faite
+            # par le client (fichier des messages, conversation affichee),
+            # qui rafraichit ensuite la liste.
+            self._action = 0
+            fn = getattr(self.services, "supprimer_conversation", None)
+            if fn is not None:
+                try:
+                    fn(num)
+                except Exception:
+                    pass
+            return
         if not gid:
             return
         try:
@@ -2393,7 +2836,7 @@ class MessagerieApp(PhoneApp):
             f"border-radius:6px;padding:9px;font-size:10pt;font-weight:700;}}")
         self._btn_conf_non.setStyleSheet(
             f"QPushButton{{background:{_BG};color:{_TXT};"
-            f"border:2px solid {_TXT if vise == 1 else '#c9ccd1'};"
+            f"border:2px solid {_TXT if vise == 1 else _GRIS_OFF};"
             f"border-radius:6px;padding:9px;font-size:10pt;}}")
 
     # --- navigation D-pad ---
@@ -2425,7 +2868,7 @@ class MessagerieApp(PhoneApp):
         # premier : tant qu'elle est ouverte, aucune autre cible ne doit
         # repondre, sinon une touche agirait sur la liste cachee derriere
         # -- l'utilisateur deplacerait une selection qu'il ne voit pas.
-        if self._confirm_gid:
+        if self._confirm_gid or self._confirm_num:
             if direction in ("up", "down"):
                 self._conf_idx = 0 if direction == "up" else 1
                 self._peindre_conf()
@@ -2666,7 +3109,7 @@ class MessagerieApp(PhoneApp):
             self._dans_champ = False
             self._peindre_boutons()
             return True
-        if self._confirm_gid:
+        if self._confirm_gid or self._confirm_num:
             self._annuler_sortie()
             return True
         if self._page_groupe:
@@ -2696,13 +3139,25 @@ class MessagerieApp(PhoneApp):
         # joueur ajoute a un groupe pendant qu'il etait deconnecte ne le
         # verrait jamais : la poussee spontanee du serveur ne touche que
         # les joueurs connectes au moment de la creation.
-        if self._grp_dispo:
+        # [0.5 04/12] Une demande toutes les 5 s au plus. La reponse du
+        # serveur rappelle on_show() (MainWindow._on_groupe_etat), qui
+        # redemandait aussitot : une boucle sans fin tant que la
+        # Messagerie etait affichee, la liste reconstruite a chaque tour
+        # (~20 fois par seconde). Une croix « quitter » disparaissait
+        # entre l'appui et le relachement du clic : rien ne se passait.
+        # En tablette la Messagerie reste affichee pendant toute la
+        # conversation, d'ou un clic presque toujours perdu.
+        import time as _t
+        _maint = _t.monotonic()
+        if (self._grp_dispo
+                and _maint - getattr(self, "_grp_demande", -1e9) >= 5.0):
+            self._grp_demande = _maint
             try:
                 import circusvoip_core as _core_grp
                 _core_grp._ws_send_safe({"type": "groupe_liste"})
             except Exception:
                 pass
         if not (self._page_nouveau or self._page_groupe
-                or self._confirm_gid):
+                or self._confirm_gid or self._confirm_num):
             self._construire_liste()
         self._peindre_boutons()

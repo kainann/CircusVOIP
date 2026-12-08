@@ -55,6 +55,10 @@ class GamesFolderApp(PhoneApp):
     APP_ICON = (_LazyPhoneIcon("games", "\U0001F3AE")
                 if _LazyPhoneIcon is not None else "\U0001F3AE")
     CAPTURES_KEYBOARD: bool = False
+    # [0.5] En tablette, le dossier prend toute la largeur et sa grille
+    # passe a 6 colonnes, comme l'accueil (cf. set_grille). Les jeux
+    # eux-memes restent en portrait.
+    TABLETTE: bool = True
 
     # Emis avec l'APP_ID du jeu choisi. L'overlay le resout vers la classe
     # (via le registre PHONE_GAMES) et lance le jeu, en memorisant qu'on
@@ -132,6 +136,13 @@ class GamesFolderApp(PhoneApp):
                if self._game_available(C)]
         if ids != self._available_ids:
             self._build_entries()
+
+    def set_grille(self, cols=None, largeur_ref=None) -> None:
+        """[0.5] Tablette : relaye a la sous-grille (cf. PhoneHome)."""
+        try:
+            self._inner.set_grille(cols, largeur_ref)
+        except Exception:
+            pass
 
     def set_wallpaper(self, pixmap: Optional[QPixmap]) -> None:
         """Pousse un fond d'ecran a la sous-grille (rendu continu avec le

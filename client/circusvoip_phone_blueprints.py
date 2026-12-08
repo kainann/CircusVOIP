@@ -25,6 +25,14 @@ Filtres par fichier (lus dans l'en-tete, ~100 premieres lignes) :
     blueprints existent depuis la 4.7 et ont survecu au wipe 4.8.
 Incremental : les fichiers deja traites (nom + taille memorises dans
 circusphone_blueprints.json, cle "logbackups_scanned") ne sont pas relus.
+
+[0.5] Tablette (TABLETTE = True, decision du 04/12) : l'app prend tout
+l'ecran. A gauche, l'ecran de liste du telephone, elargi a 40 % pour les
+noms longs (PART_LISTE_TABLETTE) ; a droite, un panneau vide tant
+qu'aucune ligne n'est selectionnee. La ligne
+selectionnee (clic, haut/bas, Entree) y affiche sa recette : c'est la
+page recette du telephone, rangee a droite (_appliquer_forme). Le mode
+se lit a la largeur de l'app (resizeEvent). Telephone : inchange.
 """
 
 from __future__ import annotations
@@ -74,6 +82,41 @@ PHONE_SCREEN_BG = "#ffffff"
 PHONE_NAME_DARK = "#1a1a1a"
 PHONE_NAME_GREY = "#9aa0a6"
 _ACCENT_BLUE = "#2f6fed"
+# [0.5 04/12] Couleurs qui etaient ecrites en dur dans les styles.
+_BP_LIGNE = "#eceef0"                   # traits, separateurs
+_BP_SELECTION = "rgba(47,111,237,0.14)" # ligne sous le curseur
+_BP_SEGMENT = "#f1f3f5"                 # fond des filtres de periode
+_BP_CARTE = "#f6f7f9"                   # carte d'un ingredient
+_BP_SEC = "#5a6068"                     # filtre non choisi
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) : ces globales
+# prennent la palette du mode choisi ; l'app est reconstruite a sa
+# prochaine ouverture. Clair = les valeurs ci-dessus, inchangees.
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _palette_theme(globals(), {
+        "PHONE_SCREEN_BG": PHONE_SCREEN_BG,
+        "PHONE_NAME_DARK": PHONE_NAME_DARK,
+        "PHONE_NAME_GREY": PHONE_NAME_GREY,
+        "_ACCENT_BLUE": _ACCENT_BLUE,
+        "_BP_LIGNE": _BP_LIGNE,
+        "_BP_SELECTION": _BP_SELECTION,
+        "_BP_SEGMENT": _BP_SEGMENT,
+        "_BP_CARTE": _BP_CARTE,
+        "_BP_SEC": _BP_SEC,
+    }, {
+        "PHONE_SCREEN_BG": "#0d1117",
+        "PHONE_NAME_DARK": "#e6edf3",
+        "PHONE_NAME_GREY": "#9aa0a6",
+        "_ACCENT_BLUE": "#3b7cf0",
+        "_BP_LIGNE": "#30363d",
+        "_BP_SELECTION": "rgba(59,124,240,0.22)",
+        "_BP_SEGMENT": "#21262d",
+        "_BP_CARTE": "#161b22",
+        "_BP_SEC": "#9aa0a6",
+    })
 
 _BASE_DIR = Path(__file__).resolve().parent
 BLUEPRINTS_FILE = _BASE_DIR / "circusphone_blueprints.json"
@@ -326,7 +369,7 @@ class _BlueprintRow(QFrame):
             self.setCursor(Qt.PointingHandCursor)
         self.setObjectName("BlueprintRow")
         self._base_qss = ("QFrame#BlueprintRow { background:transparent; "
-                          "border-bottom:1px solid #eceef0; }")
+                          f"border-bottom:1px solid {_BP_LIGNE}; }}")
         self.setStyleSheet(self._base_qss)
         h = QHBoxLayout(self)
         h.setContentsMargins(14, 10, 14, 10)
@@ -364,8 +407,8 @@ class _BlueprintRow(QFrame):
     def set_nav_selected(self, sel: bool):
         self.setStyleSheet(
             "QFrame#BlueprintRow { background:%s; border-radius:8px; "
-            "border-bottom:1px solid #eceef0; }"
-            % ("rgba(47,111,237,0.14)" if sel else "transparent"))
+            "border-bottom:1px solid %s; }"
+            % (_BP_SELECTION if sel else "transparent", _BP_LIGNE))
 
     def mousePressEvent(self, ev):
         if self._on_click is not None:
@@ -383,6 +426,11 @@ class BlueprintsApp(PhoneApp):
                 if _LazyPhoneIcon is not None else "\U0001F4D0")
 
     _PERIOD_ORDER = ("24h", "7j", "30j", "all")
+    # [0.5] Version tablette : liste a gauche, recette a droite.
+    TABLETTE = True
+    # [0.5] Part de la largeur pour la liste en tablette (noms longs sur
+    # une ligne ; jamais moins que la largeur du telephone).
+    PART_LISTE_TABLETTE = 0.40
 
     def __init__(self, screen_w, screen_h, screen_radius, services,
                  parent=None):
@@ -411,6 +459,8 @@ class BlueprintsApp(PhoneApp):
         # [build 60] scan logbackups
         self._backups_thread: Optional[LogBackupsScanThread] = None
         self._backups_dirty = False   # au moins 1 bp ingere par le scan
+        # [0.5] Forme en cours : False = telephone, True = tablette.
+        self._forme_tablette = False
 
         self._build_screen()
         self._populate()
@@ -419,12 +469,27 @@ class BlueprintsApp(PhoneApp):
 
     # ---- UI ----
     def _build_screen(self):
-        root = QVBoxLayout(self)
+        # [0.5] Rangee horizontale : pile de pages, puis (tablette
+        # seulement) un trait et le panneau de la recette. Sur le
+        # telephone, les deux derniers restent caches : rien ne change.
+        root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         # [build 61] Deux pages : liste (existante) et recette plein ecran.
         self._page_stack = QStackedWidget()
-        root.addWidget(self._page_stack)
+        root.addWidget(self._page_stack, 1)
+        self._sep_droite = QFrame()
+        self._sep_droite.setFixedWidth(1)
+        self._sep_droite.setStyleSheet(f"background:{_BP_LIGNE}; border:none;")
+        self._sep_droite.hide()
+        root.addWidget(self._sep_droite)
+        self._panneau_droit = QWidget()
+        self._panneau_droit.setStyleSheet("background:transparent;")
+        pd = QVBoxLayout(self._panneau_droit)
+        pd.setContentsMargins(0, 0, 0, 0)
+        pd.setSpacing(0)
+        self._panneau_droit.hide()
+        root.addWidget(self._panneau_droit, 1)
         self._page_list = QWidget()
         self._page_list.setStyleSheet("background:transparent;")
         self._page_stack.addWidget(self._page_list)
@@ -449,7 +514,7 @@ class BlueprintsApp(PhoneApp):
 
         # Filtre segmente 24h / 7j / 30j / Tout (defaut Tout).
         seg = QWidget()
-        seg.setStyleSheet("background:#f1f3f5; border-radius:14px;")
+        seg.setStyleSheet(f"background:{_BP_SEGMENT}; border-radius:14px;")
         sh = QHBoxLayout(seg)
         sh.setContentsMargins(3, 3, 3, 3)
         sh.setSpacing(2)
@@ -481,7 +546,7 @@ class BlueprintsApp(PhoneApp):
 
         sep = QFrame()
         sep.setFixedHeight(1)
-        sep.setStyleSheet("background:#eceef0; border:none;")
+        sep.setStyleSheet(f"background:{_BP_LIGNE}; border:none;")
         sv.addWidget(sep)
 
         self.scroll = QScrollArea()
@@ -524,9 +589,10 @@ class BlueprintsApp(PhoneApp):
         btn_back.setCursor(Qt.PointingHandCursor)
         btn_back.setFixedHeight(24)
         btn_back.setStyleSheet(
-            "QPushButton { background:transparent; color:#2f6fed; "
+            f"QPushButton {{ background:transparent; color:{_ACCENT_BLUE}; "
             "border:none; font-size:10pt; text-align:left; }")
         btn_back.clicked.connect(self._close_detail)
+        self._btn_retour_detail = btn_back    # [0.5] cache en tablette
         top.addWidget(btn_back, 0, Qt.AlignLeft)
         top.addStretch(1)
         hv.addLayout(top)
@@ -541,7 +607,7 @@ class BlueprintsApp(PhoneApp):
 
         sep = QFrame()
         sep.setFixedHeight(1)
-        sep.setStyleSheet("background:#eceef0; border:none;")
+        sep.setStyleSheet(f"background:{_BP_LIGNE}; border:none;")
         dv.addWidget(sep)
 
         self._detail_scroll = QScrollArea()
@@ -579,7 +645,7 @@ class BlueprintsApp(PhoneApp):
 
     def _add_material_row(self, mat: dict):
         row = QFrame()
-        row.setStyleSheet("QFrame { background:#f6f7f9; border-radius:8px; }")
+        row.setStyleSheet(f"QFrame {{ background:{_BP_CARTE}; border-radius:8px; }}")
         h = QHBoxLayout(row)
         h.setContentsMargins(10, 7, 10, 7)
         h.setSpacing(8)
@@ -637,10 +703,78 @@ class BlueprintsApp(PhoneApp):
             self._detail_scroll.verticalScrollBar().setValue(0)
         except Exception:
             pass
-        self._page_stack.setCurrentWidget(self._page_detail)
+        if self._forme_tablette:
+            self._page_detail.show()      # [0.5] a droite, liste a cote
+        else:
+            self._page_stack.setCurrentWidget(self._page_detail)
 
     def _close_detail(self):
         self._page_stack.setCurrentWidget(self._page_list)
+
+    # ---- [0.5] Tablette : liste a gauche, recette a droite ----
+    def _en_tablette(self) -> bool:
+        """Vrai quand l'app est nettement plus large qu'un ecran de
+        telephone : la tablette lui donne toute sa largeur."""
+        return self.width() > self._screen_w * 1.5
+
+    def _largeur_liste(self) -> int:
+        return max(self._screen_w, int(self.width() * self.PART_LISTE_TABLETTE))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self._en_tablette() != self._forme_tablette:
+            self._appliquer_forme(self._en_tablette())
+        elif self._forme_tablette:
+            self._page_stack.setFixedWidth(self._largeur_liste())
+
+    def _appliquer_forme(self, tablette: bool):
+        """Range la page recette dans le panneau de droite (tablette) ou
+        la remet dans la pile de pages (telephone). Dans les deux cas la
+        liste est affichee et garde son curseur ; a droite, la recette de
+        la ligne sous le curseur s'il est visible, sinon rien."""
+        self._forme_tablette = tablette
+        pd = self._panneau_droit.layout()
+        self._page_stack.setCurrentWidget(self._page_list)
+        if tablette:
+            self._page_stack.removeWidget(self._page_detail)
+            pd.addWidget(self._page_detail)
+            self._page_stack.setFixedWidth(self._largeur_liste())
+            self._btn_retour_detail.hide()
+            self._sep_droite.show()
+            self._panneau_droit.show()
+            self._vider_droite()
+            # Curseur deja visible sur le telephone : sa recette, a droite.
+            if self._nav_shown:
+                self._apply_highlight()
+        else:
+            pd.removeWidget(self._page_detail)
+            self._page_stack.addWidget(self._page_detail)
+            self._page_stack.setMinimumWidth(0)
+            self._page_stack.setMaximumWidth(16777215)
+            self._page_stack.setCurrentWidget(self._page_list)
+            self._btn_retour_detail.show()
+            self._sep_droite.hide()
+            self._panneau_droit.hide()
+
+    def _vider_droite(self):
+        """Tablette : panneau de droite vide (aucune ligne choisie)."""
+        self._detail_title.setText("")
+        self._clear_detail()
+        self._page_detail.hide()
+
+    def _clic_ligne(self, entry: dict):
+        """Clic sur une ligne. Telephone : recette plein ecran, comme
+        avant. Tablette : la ligne devient la selection, sa recette
+        s'affiche a droite."""
+        if not self._forme_tablette:
+            self._open_detail(entry)
+            return
+        for i, r in enumerate(self._visible_rows()):
+            if r._op is entry:
+                self._nav_index = i
+                break
+        self._nav_shown = True
+        self._apply_highlight()
 
     def _populate(self):
         for b in self._items:
@@ -648,7 +782,7 @@ class BlueprintsApp(PhoneApp):
 
     def _add_row(self, entry: dict, at_top: bool):
         self.lbl_empty.hide()
-        row = _BlueprintRow(entry, on_click=self._open_detail)
+        row = _BlueprintRow(entry, on_click=self._clic_ligne)
         if at_top:
             self.list_layout.insertWidget(0, row)
             self._rows.insert(0, row)
@@ -691,19 +825,26 @@ class BlueprintsApp(PhoneApp):
         # [build 61] Le filtre change l'ensemble des lignes visibles :
         # le curseur repart en haut pour ne pas pointer hors liste.
         self._nav_index = 0
+        # [0.5] Tablette : plus de ligne choisie, panneau de droite vide
+        # (haut/bas ou un clic en rechoisit une).
+        if self._forme_tablette:
+            for r in self._rows:
+                r.set_nav_selected(False)
+            self._nav_shown = False
+            self._vider_droite()
 
     def _restyle_period(self):
         for k, b in self._period_btns.items():
             if k == self._period:
                 b.setStyleSheet(
-                    "QPushButton { background:#2f6fed; color:#ffffff; "
+                    f"QPushButton {{ background:{_ACCENT_BLUE}; color:#ffffff; "
                     "border:none; border-radius:12px; font-size:9pt; "
                     "font-weight:bold; }")
             else:
                 b.setStyleSheet(
-                    "QPushButton { background:transparent; color:#5a6068; "
+                    f"QPushButton {{ background:transparent; color:{_BP_SEC}; "
                     "border:none; border-radius:12px; font-size:9pt; }"
-                    "QPushButton:hover { color:#1a1a1a; }")
+                    f"QPushButton:hover {{ color:{PHONE_NAME_DARK}; }}")
 
     def _update_summary(self):
         start = self._period_start()
@@ -912,6 +1053,9 @@ class BlueprintsApp(PhoneApp):
         self._nav_shown = False
         for r in self._rows:
             r.set_nav_selected(False)
+        # [0.5] Tablette : a l'ouverture, panneau de droite vide.
+        if self._forme_tablette:
+            self._vider_droite()
         # [build 61] Re-scan des anciens logs a CHAQUE ouverture de l'app :
         # couvre le cas d'une session SC jouee SANS CircusVOIP pendant que
         # le client restait ouvert (le backup de cette session apparait
@@ -924,6 +1068,14 @@ class BlueprintsApp(PhoneApp):
 
     def on_hide(self):
         pass
+
+    def peut_etre_reconstruite(self) -> bool:
+        """[0.5 04/12] Mode sombre : l'overlay reconstruit l'app a sa
+        prochaine ouverture apres une bascule clair/sombre. Pas pendant le
+        scan des sauvegardes du Game.log : ce fil ne s'arrete pas en cours
+        de route (shutdown ne le connait pas). Elle passera au nouveau
+        theme a une ouverture ulterieure, une fois le scan fini."""
+        return self._backups_thread is None
 
     def shutdown(self):
         try:
@@ -966,6 +1118,9 @@ class BlueprintsApp(PhoneApp):
             self.scroll.ensureWidgetVisible(sel, 0, 40)
         except Exception:
             pass
+        # [0.5] Tablette : la recette de la ligne selectionnee, a droite.
+        if self._forme_tablette:
+            self._open_detail(sel._op)
 
     def handle_nav(self, direction: str) -> bool:
         # [build 61] Page recette : haut/bas font defiler, le reste est
@@ -1012,7 +1167,8 @@ class BlueprintsApp(PhoneApp):
             if vis:
                 self._nav_shown = True
                 self._apply_highlight()
-                self._open_detail(vis[self._nav_index]._op)
+                if not self._forme_tablette:   # [0.5] deja a droite
+                    self._open_detail(vis[self._nav_index]._op)
             return True
         return False
 

@@ -1,0 +1,4981 @@
+{
+ "Hurston": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Ludlow",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 6.3677,
+    "lon": -151.9664,
+    "alt_km": 1.64,
+    "nom_court": "Ludlow"
+   },
+   {
+    "nom": "Finn's Folly",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 73.8306,
+    "lon": -134.8143,
+    "alt_km": 1.62,
+    "nom_court": "Finn's Folly"
+   },
+   {
+    "nom": "Weeping Cove",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 60.0977,
+    "lon": -155.9939,
+    "alt_km": 0.0,
+    "nom_court": "Weeping Cove"
+   },
+   {
+    "nom": "HDPC-Farnesway",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 81.7119,
+    "lon": 26.3076,
+    "alt_km": 0.02,
+    "nom_court": "…Farnesway"
+   },
+   {
+    "nom": "Picker's Field",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -43.2782,
+    "lon": 158.9025,
+    "alt_km": 0.79,
+    "nom_court": "Picker's Field"
+   },
+   {
+    "nom": "Zephyr",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 80.1149,
+    "lon": -51.02,
+    "alt_km": 1.56,
+    "nom_court": "Zephyr"
+   },
+   {
+    "nom": "Rappel",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 41.5104,
+    "lon": -61.9313,
+    "alt_km": 1.71,
+    "nom_court": "Rappel"
+   },
+   {
+    "nom": "HDPC-Cassillo",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -0.1347,
+    "lon": 142.0739,
+    "alt_km": 1.16,
+    "nom_court": "…Cassillo"
+   },
+   {
+    "nom": "Cutter's Rig",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 60.1768,
+    "lon": -156.2247,
+    "alt_km": -0.0,
+    "nom_court": "Cutter's Rig"
+   },
+   {
+    "nom": "Sakura Sun Magnolia Workcenter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -26.5452,
+    "lon": -104.8548,
+    "alt_km": 0.13,
+    "nom_court": "Sakura Sun Magnolia Workcenter"
+   },
+   {
+    "nom": "HDSF-Hobart",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 24.2409,
+    "lon": 122.6529,
+    "alt_km": 0.73,
+    "nom_court": "…Hobart"
+   },
+   {
+    "nom": "Maker's Point",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 78.4367,
+    "lon": 140.1977,
+    "alt_km": 0.06,
+    "nom_court": "Maker's Point"
+   },
+   {
+    "nom": "Covalex Distribution Centre S1DC06",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 42.0879,
+    "lon": 1.1938,
+    "alt_km": 1.2,
+    "nom_court": "Covalex Distribution Centre S1DC06"
+   },
+   {
+    "nom": "Dupree Industrial Manufacturing Facility",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 3.9306,
+    "lon": -76.1321,
+    "alt_km": 1.28,
+    "nom_court": "Dupree Industrial Manufacturing Facility"
+   },
+   {
+    "nom": "HDRSO-Foster",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 56.56,
+    "lon": 137.5138,
+    "alt_km": 1.86,
+    "nom_court": "…Foster"
+   },
+   {
+    "nom": "HDSF-Tompkins",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 35.3957,
+    "lon": 62.6494,
+    "alt_km": 0.81,
+    "nom_court": "…Tompkins"
+   },
+   {
+    "nom": "HDRSO-Walker",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -0.9207,
+    "lon": -127.527,
+    "alt_km": 1.61,
+    "nom_court": "…Walker"
+   },
+   {
+    "nom": "HDSF-Hendricks",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.03,
+    "lon": -86.2429,
+    "alt_km": 0.98,
+    "nom_court": "…Hendricks"
+   },
+   {
+    "nom": "HDSF-Ishmael",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 71.9485,
+    "lon": -149.2663,
+    "alt_km": 1.62,
+    "nom_court": "…Ishmael"
+   },
+   {
+    "nom": "HDRSO-Pearce",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -10.8876,
+    "lon": -143.105,
+    "alt_km": 0.03,
+    "nom_court": "…Pearce"
+   },
+   {
+    "nom": "HDSF-Hiram",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 7.0289,
+    "lon": -161.4092,
+    "alt_km": 1.92,
+    "nom_court": "…Hiram"
+   },
+   {
+    "nom": "HDRSO-Cronshaw",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.355,
+    "lon": 137.8243,
+    "alt_km": 2.26,
+    "nom_court": "…Cronshaw"
+   },
+   {
+    "nom": "HDRSO-Marling",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -9.8477,
+    "lon": -151.2051,
+    "alt_km": 0.88,
+    "nom_court": "…Marling"
+   },
+   {
+    "nom": "HDSF-Breckinridge",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -28.4977,
+    "lon": 129.3329,
+    "alt_km": 1.18,
+    "nom_court": "…Breckinridge"
+   },
+   {
+    "nom": "HDRSO-Hosley",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -0.0514,
+    "lon": -170.0437,
+    "alt_km": 1.22,
+    "nom_court": "…Hosley"
+   },
+   {
+    "nom": "Greycat Stanton I Production Complex-B",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 39.4791,
+    "lon": -121.8338,
+    "alt_km": 0.83,
+    "nom_court": "Greycat Stanton I Production Complex-B"
+   },
+   {
+    "nom": "HDSF-Damaris",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.1467,
+    "lon": 154.9302,
+    "alt_km": 2.14,
+    "nom_court": "…Damaris"
+   },
+   {
+    "nom": "HDSF-Adlai",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 32.4825,
+    "lon": -106.2998,
+    "alt_km": 1.4,
+    "nom_court": "…Adlai"
+   },
+   {
+    "nom": "HDSF-Rufus",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -86.2364,
+    "lon": 169.993,
+    "alt_km": 0.6,
+    "nom_court": "…Rufus"
+   },
+   {
+    "nom": "HDSF-Sherman",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 9.6751,
+    "lon": -24.2963,
+    "alt_km": 1.08,
+    "nom_court": "…Sherman"
+   },
+   {
+    "nom": "HDSF-Tamar",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -34.9702,
+    "lon": -81.4934,
+    "alt_km": 0.63,
+    "nom_court": "…Tamar"
+   },
+   {
+    "nom": "Everus Harbor",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": 25.5976,
+    "lon": -119.3358,
+    "alt_km": 149.15,
+    "nom_court": "Everus Harbor"
+   },
+   {
+    "nom": "HDMS-Stanhope",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 47.3043,
+    "lon": 162.9989,
+    "alt_km": 0.21,
+    "nom_court": "…Stanhope"
+   },
+   {
+    "nom": "HDSF-Millerand",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 7.3232,
+    "lon": 148.5949,
+    "alt_km": 1.19,
+    "nom_court": "…Millerand"
+   },
+   {
+    "nom": "HDSF-Elbridge",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.0852,
+    "lon": 61.8209,
+    "alt_km": 0.91,
+    "nom_court": "…Elbridge"
+   },
+   {
+    "nom": "HDSF-Zacharias",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -62.019,
+    "lon": 57.9518,
+    "alt_km": 2.01,
+    "nom_court": "…Zacharias"
+   },
+   {
+    "nom": "HDRSO-Brel",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.3171,
+    "lon": 135.9828,
+    "alt_km": 1.79,
+    "nom_court": "…Brel"
+   },
+   {
+    "nom": "HDRSO-Sims",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.1598,
+    "lon": -139.9886,
+    "alt_km": 0.0,
+    "nom_court": "…Sims"
+   },
+   {
+    "nom": "HDRSO-Tillman",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.5757,
+    "lon": -136.7221,
+    "alt_km": 1.94,
+    "nom_court": "…Tillman"
+   },
+   {
+    "nom": "HDRSO-Stott",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.4594,
+    "lon": -133.6589,
+    "alt_km": 0.35,
+    "nom_court": "…Stott"
+   },
+   {
+    "nom": "HDRSO-Bersch",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 52.7352,
+    "lon": 136.0906,
+    "alt_km": 0.05,
+    "nom_court": "…Bersch"
+   },
+   {
+    "nom": "Reclamation & Disposal Orinth",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.4209,
+    "lon": -89.9132,
+    "alt_km": 0.06,
+    "nom_court": "Reclamation & Disposal Orinth"
+   },
+   {
+    "nom": "HDSF-Colfax",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.7427,
+    "lon": 23.0506,
+    "alt_km": 1.46,
+    "nom_court": "…Colfax"
+   },
+   {
+    "nom": "HDRSO-Baier",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 58.1581,
+    "lon": 145.1871,
+    "alt_km": 1.77,
+    "nom_court": "…Baier"
+   },
+   {
+    "nom": "HDRSO-Wyatt",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.3664,
+    "lon": -124.8392,
+    "alt_km": 1.33,
+    "nom_court": "…Wyatt"
+   },
+   {
+    "nom": "HDRSO-Bowes",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 52.2026,
+    "lon": 135.3159,
+    "alt_km": 0.06,
+    "nom_court": "…Bowes"
+   },
+   {
+    "nom": "HDRSO-Franz",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.1639,
+    "lon": 140.6476,
+    "alt_km": 1.72,
+    "nom_court": "…Franz"
+   },
+   {
+    "nom": "HDSF-Barnabas",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.6114,
+    "lon": 157.8017,
+    "alt_km": 0.01,
+    "nom_court": "…Barnabas"
+   },
+   {
+    "nom": "HDRSO-Sheppard",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.6827,
+    "lon": -142.6746,
+    "alt_km": 0.38,
+    "nom_court": "…Sheppard"
+   },
+   {
+    "nom": "HDRSO-Malloy",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.2846,
+    "lon": -169.1119,
+    "alt_km": 0.87,
+    "nom_court": "…Malloy"
+   },
+   {
+    "nom": "HDRSO-Olliff",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.7625,
+    "lon": -143.3855,
+    "alt_km": 0.18,
+    "nom_court": "…Olliff"
+   },
+   {
+    "nom": "HDRSO-Giblin",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 53.1198,
+    "lon": 155.8618,
+    "alt_km": 2.63,
+    "nom_court": "…Giblin"
+   },
+   {
+    "nom": "HDRSO-Newman",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -10.2311,
+    "lon": -145.1425,
+    "alt_km": 0.09,
+    "nom_court": "…Newman"
+   },
+   {
+    "nom": "HDRSO-McKuen",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.4345,
+    "lon": -148.3413,
+    "alt_km": 0.18,
+    "nom_court": "…McKuen"
+   },
+   {
+    "nom": "HDRSO-Bardie",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 52.5685,
+    "lon": 133.6345,
+    "alt_km": 1.02,
+    "nom_court": "…Bardie"
+   },
+   {
+    "nom": "HDMS-Thedus",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.8212,
+    "lon": 63.5606,
+    "alt_km": 0.83,
+    "nom_court": "…Thedus"
+   },
+   {
+    "nom": "HDMS-Pinewood",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 8.6126,
+    "lon": 5.2194,
+    "alt_km": 0.95,
+    "nom_court": "…Pinewood"
+   },
+   {
+    "nom": "HDMS-Oparei",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -55.8906,
+    "lon": -172.5633,
+    "alt_km": 0.12,
+    "nom_court": "…Oparei"
+   },
+   {
+    "nom": "HDMS-Hadley",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -31.1972,
+    "lon": -43.003,
+    "alt_km": 0.97,
+    "nom_court": "…Hadley"
+   },
+   {
+    "nom": "HDMS-Edmond",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 38.3812,
+    "lon": -111.2775,
+    "alt_km": 0.05,
+    "nom_court": "…Edmond"
+   },
+   {
+    "nom": "Lorville",
+    "type": "LandingZone",
+    "categorie": "ville",
+    "lat": 34.864,
+    "lon": -113.6165,
+    "alt_km": 0.86,
+    "nom_court": "Lorville"
+   },
+   {
+    "nom": "Broken Patch",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -32.8608,
+    "lon": -151.5216,
+    "alt_km": 2.44,
+    "nom_court": "Broken Patch"
+   },
+   {
+    "nom": "Rico's Remains",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 83.0533,
+    "lon": -168.6866,
+    "alt_km": 1.13,
+    "nom_court": "Rico's Remains"
+   },
+   {
+    "nom": "Trilo",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 6.5952,
+    "lon": -64.9686,
+    "alt_km": 2.01,
+    "nom_court": "Trilo"
+   },
+   {
+    "nom": "Lowdown",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -26.619,
+    "lon": 95.9881,
+    "alt_km": 1.69,
+    "nom_court": "Lowdown"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4368,
+  "om_source": "Valalol 2023"
+ },
+ "Arial": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "HDMS-Lathan",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 9.3041,
+    "lon": 5.6715,
+    "alt_km": 0.91,
+    "nom_court": "…Lathan"
+   },
+   {
+    "nom": "HDMS-Bezdek",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 46.7956,
+    "lon": -83.5012,
+    "alt_km": 0.54,
+    "nom_court": "…Bezdek"
+   },
+   {
+    "nom": "Coven",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.8806,
+    "lon": 64.7401,
+    "alt_km": 0.57,
+    "nom_court": "Coven"
+   },
+   {
+    "nom": "Smokestack",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.7691,
+    "lon": -154.7032,
+    "alt_km": 0.64,
+    "nom_court": "Smokestack"
+   },
+   {
+    "nom": "The Dregs",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.5411,
+    "lon": -58.3016,
+    "alt_km": 0.49,
+    "nom_court": "The Dregs"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4559,
+  "om_source": "Valalol 2023"
+ },
+ "Aberdeen": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Vivere PAF-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -40.0768,
+    "lon": 25.0899,
+    "alt_km": 1.29,
+    "nom_court": "Vivere PAF-II"
+   },
+   {
+    "nom": "Ruptura PAF-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 56.4365,
+    "lon": 152.6121,
+    "alt_km": 1.22,
+    "nom_court": "Ruptura PAF-I"
+   },
+   {
+    "nom": "Ruptura PAF-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.9292,
+    "lon": 151.2579,
+    "alt_km": 0.82,
+    "nom_court": "Ruptura PAF-III"
+   },
+   {
+    "nom": "Vivere PAF-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -39.7608,
+    "lon": 27.5183,
+    "alt_km": 1.32,
+    "nom_court": "Vivere PAF-III"
+   },
+   {
+    "nom": "Vivere OLP",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -39.3014,
+    "lon": 26.1995,
+    "alt_km": 13.66,
+    "nom_court": "Vivere OLP"
+   },
+   {
+    "nom": "Vivere PAF-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -38.0851,
+    "lon": 26.185,
+    "alt_km": 1.11,
+    "nom_court": "Vivere PAF-I"
+   },
+   {
+    "nom": "HDMS-Anderson",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 48.6255,
+    "lon": 98.5049,
+    "alt_km": 1.69,
+    "nom_court": "…Anderson"
+   },
+   {
+    "nom": "Ruptura PAF-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.1736,
+    "lon": 153.9433,
+    "alt_km": 1.36,
+    "nom_court": "Ruptura PAF-II"
+   },
+   {
+    "nom": "The Grove",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.2085,
+    "lon": 137.75,
+    "alt_km": 0.98,
+    "nom_court": "The Grove"
+   },
+   {
+    "nom": "Barton Flats Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -35.5396,
+    "lon": 75.9487,
+    "alt_km": 1.06,
+    "nom_court": "Barton Flats Aid Shelter"
+   },
+   {
+    "nom": "Ruptura OLP",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.625,
+    "lon": 152.2931,
+    "alt_km": 13.6,
+    "nom_court": "Ruptura OLP"
+   },
+   {
+    "nom": "Boondoggle",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -31.6555,
+    "lon": -54.8155,
+    "alt_km": 0.93,
+    "nom_court": "Boondoggle"
+   },
+   {
+    "nom": "Klescher Rehabilitation Facility",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -34.7063,
+    "lon": 78.5253,
+    "alt_km": 1.01,
+    "nom_court": "Klescher Rehabilitation Facility"
+   },
+   {
+    "nom": "HDMS-Norgaard",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 28.7051,
+    "lon": 125.9356,
+    "alt_km": 1.03,
+    "nom_court": "…Norgaard"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4697,
+  "om_source": "Valalol 2023"
+ },
+ "Magda": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Gonzo",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -16.5198,
+    "lon": -15.3954,
+    "alt_km": 0.077,
+    "nom_court": "Gonzo"
+   },
+   {
+    "nom": "Nevermind",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 34.7918,
+    "lon": -139.8871,
+    "alt_km": 0.047,
+    "nom_court": "Nevermind"
+   },
+   {
+    "nom": "HDMS-Perlman",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.0079,
+    "lon": 116.043,
+    "alt_km": 0.207,
+    "nom_court": "…Perlman"
+   },
+   {
+    "nom": "HDMS-Hahn",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 16.2264,
+    "lon": -116.7648,
+    "alt_km": 0.027,
+    "nom_court": "…Hahn"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4519,
+  "om_source": "Valalol 2023"
+ },
+ "Ita": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "HDMS-Ryder",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 13.1017,
+    "lon": -123.7332,
+    "alt_km": 0.17,
+    "nom_court": "…Ryder"
+   },
+   {
+    "nom": "HDMS-Woodruff",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 40.3372,
+    "lon": 62.409,
+    "alt_km": 0.15,
+    "nom_court": "…Woodruff"
+   },
+   {
+    "nom": "The Shades",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -28.5372,
+    "lon": 54.0454,
+    "alt_km": 0.13,
+    "nom_court": "The Shades"
+   },
+   {
+    "nom": "Thimblerig",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -36.5849,
+    "lon": -145.6629,
+    "alt_km": 0.26,
+    "nom_court": "Thimblerig"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4537,
+  "om_source": "Valalol 2023"
+ },
+ "Crusader": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Seraphim Station",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": 42.6752,
+    "lon": -13.2553,
+    "alt_km": 761.19,
+    "nom_court": "Seraphim Station"
+   },
+   {
+    "nom": "Orison",
+    "type": "LandingZone",
+    "categorie": "ville",
+    "lat": 44.5525,
+    "lon": -9.2581,
+    "alt_km": 79.25,
+    "nom_court": "Orison"
+   },
+   {
+    "nom": "Prospect Point",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 62.5136,
+    "lon": -20.6315,
+    "alt_km": 84.14,
+    "nom_court": "Prospect Point"
+   },
+   {
+    "nom": "Cloudrest Retreat",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.2207,
+    "lon": -169.1301,
+    "alt_km": 81.35,
+    "nom_court": "Cloudrest Retreat"
+   },
+   {
+    "nom": "Empyrean Park",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 11.5541,
+    "lon": 81.5118,
+    "alt_km": 88.01,
+    "nom_court": "Empyrean Park"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.444,
+  "om_source": "Valalol 2023"
+ },
+ "Cellin": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Security Post Chilad",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 14.895,
+    "lon": -152.6231,
+    "alt_km": 0.107,
+    "nom_court": "…Chilad"
+   },
+   {
+    "nom": "Security Post Birbari",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.1854,
+    "lon": -127.9387,
+    "alt_km": 0.647,
+    "nom_court": "…Birbari"
+   },
+   {
+    "nom": "Security Post Awala",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 20.7252,
+    "lon": 7.7641,
+    "alt_km": 0.487,
+    "nom_court": "…Awala"
+   },
+   {
+    "nom": "Mogote Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 38.1159,
+    "lon": 165.6592,
+    "alt_km": 0.297,
+    "nom_court": "Mogote Aid Shelter"
+   },
+   {
+    "nom": "Security Post Gandan",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 44.9506,
+    "lon": -76.2097,
+    "alt_km": 0.347,
+    "nom_court": "…Gandan"
+   },
+   {
+    "nom": "Stone's Throw",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -39.6279,
+    "lon": -159.093,
+    "alt_km": 0.117,
+    "nom_court": "Stone's Throw"
+   },
+   {
+    "nom": "Security Post Pakote",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 63.0424,
+    "lon": -37.1253,
+    "alt_km": 0.347,
+    "nom_court": "…Pakote"
+   },
+   {
+    "nom": "Consumption",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 19.0769,
+    "lon": -74.8544,
+    "alt_km": 0.017,
+    "nom_court": "Consumption"
+   },
+   {
+    "nom": "Security Post Saktigar",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.9815,
+    "lon": -29.5678,
+    "alt_km": 0.207,
+    "nom_court": "…Saktigar"
+   },
+   {
+    "nom": "Security Post Sharga",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 63.4664,
+    "lon": -28.3976,
+    "alt_km": 1.077,
+    "nom_court": "…Sharga"
+   },
+   {
+    "nom": "Security Post Kota",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 63.4301,
+    "lon": -54.7475,
+    "alt_km": 0.147,
+    "nom_court": "…Kota"
+   },
+   {
+    "nom": "Ashburn Channel Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.1906,
+    "lon": -89.3284,
+    "alt_km": 0.287,
+    "nom_court": "Ashburn Channel Aid Shelter"
+   },
+   {
+    "nom": "Terra Mills HydroFarm",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 66.5067,
+    "lon": 15.4629,
+    "alt_km": 0.297,
+    "nom_court": "Terra Mills HydroFarm"
+   },
+   {
+    "nom": "Fetch",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -19.0077,
+    "lon": -11.0229,
+    "alt_km": 0.177,
+    "nom_court": "Fetch"
+   },
+   {
+    "nom": "PRIVATE PROPERTY",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 39.964,
+    "lon": -60.6406,
+    "alt_km": -0.213,
+    "nom_court": "PRIVATE PROPERTY"
+   },
+   {
+    "nom": "Hickes Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -87.0328,
+    "lon": 75.9745,
+    "alt_km": 0.337,
+    "nom_court": "Hickes Research Outpost"
+   },
+   {
+    "nom": "Tram & Myers Mining",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -22.2566,
+    "lon": 179.4307,
+    "alt_km": 0.257,
+    "nom_court": "Tram & Myers Mining"
+   },
+   {
+    "nom": "Gallete Family Farms",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 57.6709,
+    "lon": 129.9764,
+    "alt_km": 0.077,
+    "nom_court": "Gallete Family Farms"
+   },
+   {
+    "nom": "Flanagan's Ravine Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 19.0245,
+    "lon": 142.0125,
+    "alt_km": 0.417,
+    "nom_court": "Flanagan's Ravine Aid Shelter"
+   },
+   {
+    "nom": "Julep Ravine Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -61.38,
+    "lon": -153.2164,
+    "alt_km": 0.487,
+    "nom_court": "Julep Ravine Aid Shelter"
+   },
+   {
+    "nom": "The Hollows",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 39.4255,
+    "lon": 89.1637,
+    "alt_km": 0.297,
+    "nom_court": "The Hollows"
+   },
+   {
+    "nom": "Security Post Kareah",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": 25.4633,
+    "lon": -88.4146,
+    "alt_km": 204.857,
+    "nom_court": "…Kareah"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4636,
+  "om_source": "Valalol 2023"
+ },
+ "Daymar": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Jumptown",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.0011,
+    "lon": 71.6641,
+    "alt_km": 0.093,
+    "nom_court": "Jumptown"
+   },
+   {
+    "nom": "Attritus PAF-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 60.4519,
+    "lon": 116.7896,
+    "alt_km": -0.237,
+    "nom_court": "Attritus PAF-I"
+   },
+   {
+    "nom": "Attritus PAF-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 60.948,
+    "lon": 113.8655,
+    "alt_km": -0.097,
+    "nom_court": "Attritus PAF-II"
+   },
+   {
+    "nom": "Security Post Dawu",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 3.5676,
+    "lon": -61.8949,
+    "alt_km": 0.033,
+    "nom_court": "…Dawu"
+   },
+   {
+    "nom": "Security Post Yafa",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -9.4292,
+    "lon": -59.038,
+    "alt_km": 0.483,
+    "nom_court": "…Yafa"
+   },
+   {
+    "nom": "Security Post Menian",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -12.2282,
+    "lon": -65.6057,
+    "alt_km": 0.653,
+    "nom_court": "…Menian"
+   },
+   {
+    "nom": "Lamina PAF-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.07,
+    "lon": -105.1749,
+    "alt_km": -0.047,
+    "nom_court": "Lamina PAF-I"
+   },
+   {
+    "nom": "Security Post Erden",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 6.2479,
+    "lon": -67.0001,
+    "alt_km": -0.117,
+    "nom_court": "…Erden"
+   },
+   {
+    "nom": "Lamina PAF-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.2098,
+    "lon": -107.4654,
+    "alt_km": 0.333,
+    "nom_court": "Lamina PAF-III"
+   },
+   {
+    "nom": "Lamina PAF-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -21.305,
+    "lon": -106.6944,
+    "alt_km": -0.037,
+    "nom_court": "Lamina PAF-II"
+   },
+   {
+    "nom": "Attritus PAF-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 62.3333,
+    "lon": 116.2479,
+    "alt_km": -0.057,
+    "nom_court": "Attritus PAF-III"
+   },
+   {
+    "nom": "Security Post Reawick",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -17.2833,
+    "lon": -68.1084,
+    "alt_km": 0.563,
+    "nom_court": "…Reawick"
+   },
+   {
+    "nom": "Nuen Waste Management",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 4.9538,
+    "lon": 93.6949,
+    "alt_km": -0.117,
+    "nom_court": "Nuen Waste Management"
+   },
+   {
+    "nom": "Shubin Mining Facility SCD-1",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 48.5225,
+    "lon": -49.8852,
+    "alt_km": 0.143,
+    "nom_court": "Shubin Mining Facility SCD-1"
+   },
+   {
+    "nom": "Security Post Ulaga",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -13.691,
+    "lon": -58.3238,
+    "alt_km": 0.563,
+    "nom_court": "…Ulaga"
+   },
+   {
+    "nom": "Bountiful Harvest Hydroponics",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -68.3705,
+    "lon": -58.0458,
+    "alt_km": -0.147,
+    "nom_court": "Bountiful Harvest Hydroponics"
+   },
+   {
+    "nom": "Kudre Ore",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -38.8015,
+    "lon": -50.3783,
+    "alt_km": -0.157,
+    "nom_court": "Kudre Ore"
+   },
+   {
+    "nom": "Dunlow Ridge Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 14.7723,
+    "lon": 100.457,
+    "alt_km": 0.273,
+    "nom_court": "Dunlow Ridge Aid Shelter"
+   },
+   {
+    "nom": "Wolf Point Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.9321,
+    "lon": 90.9074,
+    "alt_km": -0.107,
+    "nom_court": "Wolf Point Aid Shelter"
+   },
+   {
+    "nom": "Eager Flats Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 40.027,
+    "lon": -27.6168,
+    "alt_km": 0.403,
+    "nom_court": "Eager Flats Aid Shelter"
+   },
+   {
+    "nom": "Tamdon Plains Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -61.6403,
+    "lon": -169.9559,
+    "alt_km": 0.123,
+    "nom_court": "Tamdon Plains Aid Shelter"
+   },
+   {
+    "nom": "ArcCorp Mining Area 141",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -52.0883,
+    "lon": 95.7517,
+    "alt_km": -0.147,
+    "nom_court": "ArcCorp Mining Area 141"
+   },
+   {
+    "nom": "Security Post Tavan",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -16.1284,
+    "lon": -57.0129,
+    "alt_km": 0.493,
+    "nom_court": "…Tavan"
+   },
+   {
+    "nom": "Attritus OLP",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 61.387,
+    "lon": 115.561,
+    "alt_km": 12.363,
+    "nom_court": "Attritus OLP"
+   },
+   {
+    "nom": "Brio's Breaker Yard",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 36.0073,
+    "lon": -137.7142,
+    "alt_km": 0.553,
+    "nom_court": "Brio's Breaker Yard"
+   },
+   {
+    "nom": "Wailing Rock",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 8.6552,
+    "lon": 2.8169,
+    "alt_km": -0.187,
+    "nom_court": "Wailing Rock"
+   },
+   {
+    "nom": "Lamina OLP",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -22.5962,
+    "lon": -106.4377,
+    "alt_km": 12.473,
+    "nom_court": "Lamina OLP"
+   },
+   {
+    "nom": "Hospice",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -75.8413,
+    "lon": 97.1536,
+    "alt_km": 0.333,
+    "nom_court": "Hospice"
+   },
+   {
+    "nom": "Minlo Spire",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 45.7096,
+    "lon": -81.0603,
+    "alt_km": -0.097,
+    "nom_court": "Minlo Spire"
+   },
+   {
+    "nom": "Covalex Shipping Hub Gundo",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": -30.9637,
+    "lon": 118.842,
+    "alt_km": 287.933,
+    "nom_court": "Covalex Shipping Hub Gundo"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4577,
+  "om_source": "Valalol 2023"
+ },
+ "Yela": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "NT-999-XX",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 45.7454,
+    "lon": -160.2133,
+    "alt_km": 0.2,
+    "nom_court": "…999-XX"
+   },
+   {
+    "nom": "Grim HEX",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": -0.1706,
+    "lon": 146.0,
+    "alt_km": 372.93,
+    "nom_court": "Grim HEX"
+   },
+   {
+    "nom": "Miner's Lament",
+    "type": "Asteroid",
+    "categorie": "orbite",
+    "lat": 0.3483,
+    "lon": 133.2859,
+    "alt_km": 399.85,
+    "nom_court": "Miner's Lament"
+   },
+   {
+    "nom": "Security Post Opal",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -33.9882,
+    "lon": 21.7732,
+    "alt_km": 0.08,
+    "nom_court": "…Opal"
+   },
+   {
+    "nom": "Security Post Peska",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 45.7918,
+    "lon": 50.362,
+    "alt_km": 0.47,
+    "nom_court": "…Peska"
+   },
+   {
+    "nom": "Deakins Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.4305,
+    "lon": -42.2392,
+    "alt_km": 0.09,
+    "nom_court": "Deakins Research Outpost"
+   },
+   {
+    "nom": "Benson Mining Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -26.5932,
+    "lon": -79.9191,
+    "alt_km": 0.05,
+    "nom_court": "Benson Mining Outpost"
+   },
+   {
+    "nom": "Talarine Divide Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.6707,
+    "lon": 93.9062,
+    "alt_km": 0.05,
+    "nom_court": "Talarine Divide Aid Shelter"
+   },
+   {
+    "nom": "Afterlife",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.448,
+    "lon": -148.8986,
+    "alt_km": 0.03,
+    "nom_court": "Afterlife"
+   },
+   {
+    "nom": "Nakamura Valley Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 15.1241,
+    "lon": 155.7725,
+    "alt_km": 0.2,
+    "nom_court": "Nakamura Valley Aid Shelter"
+   },
+   {
+    "nom": "Kosso Basin Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 67.03,
+    "lon": -104.8354,
+    "alt_km": 0.14,
+    "nom_court": "Kosso Basin Aid Shelter"
+   },
+   {
+    "nom": "Security Post Triolet",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 51.7023,
+    "lon": 51.2589,
+    "alt_km": 0.45,
+    "nom_court": "…Triolet"
+   },
+   {
+    "nom": "Utopia",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -89.6598,
+    "lon": -95.3276,
+    "alt_km": 0.09,
+    "nom_court": "Utopia"
+   },
+   {
+    "nom": "Aston Ridge Aid Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -48.0367,
+    "lon": 6.5975,
+    "alt_km": 0.06,
+    "nom_court": "Aston Ridge Aid Shelter"
+   },
+   {
+    "nom": "Security Post Hasik",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 42.9187,
+    "lon": 24.6033,
+    "alt_km": 0.05,
+    "nom_court": "…Hasik"
+   },
+   {
+    "nom": "ArcCorp Mining Area 157",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 44.725,
+    "lon": 88.4484,
+    "alt_km": 0.08,
+    "nom_court": "ArcCorp Mining Area 157"
+   },
+   {
+    "nom": "Mainline",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.464,
+    "lon": 102.793,
+    "alt_km": 0.27,
+    "nom_court": "Mainline"
+   },
+   {
+    "nom": "Security Post Moka",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 42.1456,
+    "lon": 36.0568,
+    "alt_km": 0.13,
+    "nom_court": "…Moka"
+   },
+   {
+    "nom": "Rolo's Crater",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -43.2789,
+    "lon": -123.0495,
+    "alt_km": 0.41,
+    "nom_court": "Rolo's Crater"
+   },
+   {
+    "nom": "Half Stack",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -39.5046,
+    "lon": -2.4195,
+    "alt_km": 0.02,
+    "nom_court": "Half Stack"
+   },
+   {
+    "nom": "Security Post Wan",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -46.6065,
+    "lon": 165.6862,
+    "alt_km": 0.02,
+    "nom_court": "…Wan"
+   },
+   {
+    "nom": "NT-999-XXII",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -75.5542,
+    "lon": 45.7124,
+    "alt_km": 0.25,
+    "nom_court": "…999-XXII"
+   },
+   {
+    "nom": "Security Post Klipra",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 45.6672,
+    "lon": 33.512,
+    "alt_km": 0.25,
+    "nom_court": "…Klipra"
+   },
+   {
+    "nom": "Security Post Walvis",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 52.0995,
+    "lon": 57.7979,
+    "alt_km": 0.01,
+    "nom_court": "…Walvis"
+   },
+   {
+    "nom": "Security Post Iteke",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 45.0273,
+    "lon": 28.8651,
+    "alt_km": 0.02,
+    "nom_court": "…Iteke"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4552,
+  "om_source": "Valalol 2023"
+ },
+ "ArcCorp": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "The Sky Scraper",
+    "type": "NavPoint",
+    "categorie": "site",
+    "lat": -17.8354,
+    "lon": -168.2345,
+    "alt_km": 0.77,
+    "nom_court": "The Sky Scraper"
+   },
+   {
+    "nom": "Baijini Point",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": -23.2651,
+    "lon": -157.3993,
+    "alt_km": 110.18,
+    "nom_court": "Baijini Point"
+   },
+   {
+    "nom": "Area18",
+    "type": "LandingZone",
+    "categorie": "ville",
+    "lat": -19.1097,
+    "lon": -171.123,
+    "alt_km": 0.59,
+    "nom_court": "Area18"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4393,
+  "om_source": "Valalol 2023"
+ },
+ "Lyria": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Shubin Processing Facility SPAL-16",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 69.7453,
+    "lon": -121.1816,
+    "alt_km": 0.73,
+    "nom_court": "…SPAL-16"
+   },
+   {
+    "nom": "Rock Bottom",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 43.6906,
+    "lon": 59.7127,
+    "alt_km": 0.9,
+    "nom_court": "Rock Bottom"
+   },
+   {
+    "nom": "Launch Pad",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 4.2233,
+    "lon": -163.0526,
+    "alt_km": 1.16,
+    "nom_court": "Launch Pad"
+   },
+   {
+    "nom": "ArcCorp Security Post 024",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 26.8954,
+    "lon": 177.7861,
+    "alt_km": 1.04,
+    "nom_court": "…024"
+   },
+   {
+    "nom": "Shubin Processing Facility SPAL-7",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.0141,
+    "lon": -73.2711,
+    "alt_km": 1.17,
+    "nom_court": "…SPAL-7"
+   },
+   {
+    "nom": "Shubin Processing Facility SPAL-3",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -21.2881,
+    "lon": 176.9032,
+    "alt_km": 0.99,
+    "nom_court": "…SPAL-3"
+   },
+   {
+    "nom": "\"The Pit\"",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 66.2557,
+    "lon": 49.0562,
+    "alt_km": 0.95,
+    "nom_court": "\"The Pit\""
+   },
+   {
+    "nom": "Elsewhere",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -12.9589,
+    "lon": -17.9539,
+    "alt_km": 1.18,
+    "nom_court": "Elsewhere"
+   },
+   {
+    "nom": "\"Wheeler's\"",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.7755,
+    "lon": -104.2658,
+    "alt_km": 0.99,
+    "nom_court": "\"Wheeler's\""
+   },
+   {
+    "nom": "ArcCorp Security Post 052",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 38.3334,
+    "lon": -157.1101,
+    "alt_km": 1.0,
+    "nom_court": "…052"
+   },
+   {
+    "nom": "Buckets",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.5185,
+    "lon": -160.688,
+    "alt_km": 1.23,
+    "nom_court": "Buckets"
+   },
+   {
+    "nom": "Shubin Processing Facility SPAL-21",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 83.9214,
+    "lon": 145.4178,
+    "alt_km": 0.98,
+    "nom_court": "…SPAL-21"
+   },
+   {
+    "nom": "ArcCorp Security Post 042",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.9111,
+    "lon": -171.515,
+    "alt_km": 0.92,
+    "nom_court": "…042"
+   },
+   {
+    "nom": "Balto's Blind",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.1526,
+    "lon": -111.2008,
+    "alt_km": 0.87,
+    "nom_court": "Balto's Blind"
+   },
+   {
+    "nom": "Shubin Processing Facility SPAL-12",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.3523,
+    "lon": 144.2704,
+    "alt_km": 0.92,
+    "nom_court": "…SPAL-12"
+   },
+   {
+    "nom": "Shubin Processing Facility SPAL-9",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.1343,
+    "lon": -49.051,
+    "alt_km": 0.96,
+    "nom_court": "…SPAL-9"
+   },
+   {
+    "nom": "Teddy's Playhouse",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -33.2873,
+    "lon": 59.3343,
+    "alt_km": 0.83,
+    "nom_court": "Teddy's Playhouse"
+   },
+   {
+    "nom": "ArcCorp Security Post 045",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 35.0084,
+    "lon": -170.1907,
+    "alt_km": 1.04,
+    "nom_court": "…045"
+   },
+   {
+    "nom": "ArcCorp Security Post 059",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 49.9901,
+    "lon": 98.4653,
+    "alt_km": 1.26,
+    "nom_court": "…059"
+   },
+   {
+    "nom": "ArcCorp Security Post 038",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 38.8149,
+    "lon": 172.1878,
+    "alt_km": 1.2,
+    "nom_court": "…038"
+   },
+   {
+    "nom": "ArcCorp Security Post 060",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 50.1357,
+    "lon": 96.8273,
+    "alt_km": 1.13,
+    "nom_court": "…060"
+   },
+   {
+    "nom": "ArcCorp Security Post 011",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.0588,
+    "lon": 158.5111,
+    "alt_km": 1.12,
+    "nom_court": "…011"
+   },
+   {
+    "nom": "Shubin Mining Facility SAL-2",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 44.4161,
+    "lon": -19.5933,
+    "alt_km": 0.85,
+    "nom_court": "…SAL-2"
+   },
+   {
+    "nom": "The Orphanage",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.3971,
+    "lon": 134.8465,
+    "alt_km": 1.07,
+    "nom_court": "The Orphanage"
+   },
+   {
+    "nom": "ArcCorp Security Post 033",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 40.0992,
+    "lon": 169.902,
+    "alt_km": 1.19,
+    "nom_court": "…033"
+   },
+   {
+    "nom": "ArcCorp Security Post 029",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 34.5668,
+    "lon": 171.4699,
+    "alt_km": 1.13,
+    "nom_court": "…029"
+   },
+   {
+    "nom": "Shubin Mining Facility SAL-5",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.9589,
+    "lon": 38.6259,
+    "alt_km": 1.25,
+    "nom_court": "…SAL-5"
+   },
+   {
+    "nom": "Loveridge Mineral Reserve",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 6.3974,
+    "lon": 35.1834,
+    "alt_km": 0.83,
+    "nom_court": "Loveridge Mineral Reserve"
+   },
+   {
+    "nom": "Humboldt Mines",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.1332,
+    "lon": -88.4305,
+    "alt_km": 1.19,
+    "nom_court": "Humboldt Mines"
+   },
+   {
+    "nom": "Burnout",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.686,
+    "lon": 179.7002,
+    "alt_km": 1.12,
+    "nom_court": "Burnout"
+   },
+   {
+    "nom": "Last Day",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -53.256,
+    "lon": 135.2544,
+    "alt_km": 1.12,
+    "nom_court": "Last Day"
+   },
+   {
+    "nom": "Downlow",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.3933,
+    "lon": -13.2486,
+    "alt_km": 1.09,
+    "nom_court": "Downlow"
+   },
+   {
+    "nom": "World's End",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 38.177,
+    "lon": -62.1468,
+    "alt_km": 1.22,
+    "nom_court": "World's End"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4718,
+  "om_source": "Valalol 2023"
+ },
+ "Wala": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Paradise Cove",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 34.9669,
+    "lon": -69.8464,
+    "alt_km": -0.573,
+    "nom_court": "Paradise Cove"
+   },
+   {
+    "nom": "Lost and Found",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 62.6128,
+    "lon": 61.3145,
+    "alt_km": -0.523,
+    "nom_court": "Lost and Found"
+   },
+   {
+    "nom": "ArcCorp Security Post 111",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -18.5752,
+    "lon": 47.0788,
+    "alt_km": -1.093,
+    "nom_court": "…111"
+   },
+   {
+    "nom": "Good Times Temple",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 41.4334,
+    "lon": 122.2585,
+    "alt_km": -0.693,
+    "nom_court": "Good Times Temple"
+   },
+   {
+    "nom": "ArcCorp Processing Center 115",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.6493,
+    "lon": 169.7588,
+    "alt_km": -0.613,
+    "nom_court": "…115"
+   },
+   {
+    "nom": "ArcCorp Security Post 074",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.4094,
+    "lon": -147.2627,
+    "alt_km": -0.853,
+    "nom_court": "…074"
+   },
+   {
+    "nom": "ArcCorp Security Post 066",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.2906,
+    "lon": -163.8178,
+    "alt_km": -0.713,
+    "nom_court": "…066"
+   },
+   {
+    "nom": "ArcCorp Security Post 094",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.8184,
+    "lon": 76.0225,
+    "alt_km": -0.693,
+    "nom_court": "…094"
+   },
+   {
+    "nom": "ArcCorp Security Post 092",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 1.4643,
+    "lon": 68.3362,
+    "alt_km": -1.193,
+    "nom_court": "…092"
+   },
+   {
+    "nom": "Samson & Son's Salvage Center",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 3.8971,
+    "lon": 98.6797,
+    "alt_km": -0.893,
+    "nom_court": "Samson & Son's Salvage Center"
+   },
+   {
+    "nom": "ArcCorp Processing Center 123",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 8.7604,
+    "lon": -62.178,
+    "alt_km": -0.653,
+    "nom_court": "…123"
+   },
+   {
+    "nom": "ArcCorp Security Post 108",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 24.5214,
+    "lon": 75.2716,
+    "alt_km": -0.653,
+    "nom_court": "…108"
+   },
+   {
+    "nom": "ArcCorp Security Post 089",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 9.5168,
+    "lon": 73.9632,
+    "alt_km": -0.773,
+    "nom_court": "…089"
+   },
+   {
+    "nom": "ArcCorp Security Post 087",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -3.4241,
+    "lon": 43.0994,
+    "alt_km": 0.197,
+    "nom_court": "…087"
+   },
+   {
+    "nom": "ArcCorp Security Post 101",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.79,
+    "lon": 47.9274,
+    "alt_km": -1.393,
+    "nom_court": "…101"
+   },
+   {
+    "nom": "ArcCorp Security Post 078",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -5.5785,
+    "lon": 51.1408,
+    "alt_km": -1.243,
+    "nom_court": "…078"
+   },
+   {
+    "nom": "Shady Glen Farms",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.9768,
+    "lon": 94.3842,
+    "alt_km": -0.213,
+    "nom_court": "Shady Glen Farms"
+   },
+   {
+    "nom": "ArcCorp Mining Area 061",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -28.0848,
+    "lon": -94.8581,
+    "alt_km": -2.233,
+    "nom_court": "…061"
+   },
+   {
+    "nom": "ArcCorp Mining Area 056",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 63.3808,
+    "lon": -23.281,
+    "alt_km": -0.663,
+    "nom_court": "…056"
+   },
+   {
+    "nom": "ArcCorp Mining Area 048",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -44.0098,
+    "lon": 151.2508,
+    "alt_km": -1.243,
+    "nom_court": "…048"
+   },
+   {
+    "nom": "ArcCorp Mining Area 045",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.148,
+    "lon": 177.144,
+    "alt_km": -0.483,
+    "nom_court": "…045"
+   },
+   {
+    "nom": "Wiley Flats",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -32.0325,
+    "lon": -164.3237,
+    "alt_km": -0.503,
+    "nom_court": "Wiley Flats"
+   },
+   {
+    "nom": "Washout",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.5936,
+    "lon": 138.2151,
+    "alt_km": -0.353,
+    "nom_court": "Washout"
+   },
+   {
+    "nom": "Scuttle",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -5.4136,
+    "lon": -87.9549,
+    "alt_km": -1.623,
+    "nom_court": "Scuttle"
+   },
+   {
+    "nom": "Ako's Return",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 31.3929,
+    "lon": 19.0991,
+    "alt_km": -1.593,
+    "nom_court": "Ako's Return"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4596,
+  "om_source": "Valalol 2023"
+ },
+ "microTech": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Dunboro",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.6386,
+    "lon": 137.3319,
+    "alt_km": 0.88,
+    "nom_court": "Dunboro"
+   },
+   {
+    "nom": "microTech Logistics Depot S4LD13",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 30.384,
+    "lon": -12.0111,
+    "alt_km": 0.08,
+    "nom_court": "…S4LD13"
+   },
+   {
+    "nom": "Covalex Distribution Centre S4DC05",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -16.8641,
+    "lon": 110.3217,
+    "alt_km": 0.45,
+    "nom_court": "Covalex Distribution Centre S4DC05"
+   },
+   {
+    "nom": "Astor's Clearing",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -5.8195,
+    "lon": 144.5019,
+    "alt_km": 0.35,
+    "nom_court": "Astor's Clearing"
+   },
+   {
+    "nom": "Greycat Stanton IV Production Complex-A",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -63.502,
+    "lon": -161.5586,
+    "alt_km": 0.22,
+    "nom_court": "Greycat Stanton IV Production Complex-A"
+   },
+   {
+    "nom": "MT SecurityCenter XGT-33W-7",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 26.7082,
+    "lon": 89.3824,
+    "alt_km": 1.18,
+    "nom_court": "…XGT-33W-7"
+   },
+   {
+    "nom": "Harper's Point",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 7.3581,
+    "lon": 133.8069,
+    "alt_km": 1.23,
+    "nom_court": "Harper's Point"
+   },
+   {
+    "nom": "MT DataCenter KH3-AAE-L",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -22.0078,
+    "lon": 120.3312,
+    "alt_km": 1.56,
+    "nom_court": "…KH3-AAE-L"
+   },
+   {
+    "nom": "Cry-Astro Processing Plant 19-02",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.275,
+    "lon": -0.0774,
+    "alt_km": 0.42,
+    "nom_court": "…19-02"
+   },
+   {
+    "nom": "Frostbite",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -21.156,
+    "lon": 54.7073,
+    "alt_km": 1.5,
+    "nom_court": "Frostbite"
+   },
+   {
+    "nom": "Raven's Roost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 68.6883,
+    "lon": -11.9914,
+    "alt_km": 1.1,
+    "nom_court": "Raven's Roost"
+   },
+   {
+    "nom": "MT DataCenter 5WQ-R2V-C",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -16.1976,
+    "lon": 2.4038,
+    "alt_km": 0.44,
+    "nom_court": "…5WQ-R2V-C"
+   },
+   {
+    "nom": "MT DataCenter 8FK-Q2X-K",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -88.7071,
+    "lon": 7.3901,
+    "alt_km": 0.98,
+    "nom_court": "…8FK-Q2X-K"
+   },
+   {
+    "nom": "Sakura Sun Goldenrod Workcenter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.0654,
+    "lon": -100.6341,
+    "alt_km": 0.5,
+    "nom_court": "Sakura Sun Goldenrod Workcenter"
+   },
+   {
+    "nom": "MT OpCenter TLI-4",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -84.6205,
+    "lon": 43.2346,
+    "alt_km": 0.9,
+    "nom_court": "…OpCenter TLI-4"
+   },
+   {
+    "nom": "microTech Logistics Depot S4LD01",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.0964,
+    "lon": 27.8741,
+    "alt_km": 0.9,
+    "nom_court": "…S4LD01"
+   },
+   {
+    "nom": "MT DataCenter L8P-JUC-8 (Offline)",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -76.405,
+    "lon": 111.6067,
+    "alt_km": 0.09,
+    "nom_court": "…L8P-JUC-8 (Offline)"
+   },
+   {
+    "nom": "Cry-Astro Processing Plant 34-12",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.5159,
+    "lon": -109.727,
+    "alt_km": 0.49,
+    "nom_court": "…34-12"
+   },
+   {
+    "nom": "MT SecurityCenter BH5-KEH-6",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -67.4015,
+    "lon": 131.0968,
+    "alt_km": 1.08,
+    "nom_court": "…BH5-KEH-6"
+   },
+   {
+    "nom": "MT DataCenter 2UB-RB9-5",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.4276,
+    "lon": 8.769,
+    "alt_km": 0.18,
+    "nom_court": "…2UB-RB9-5"
+   },
+   {
+    "nom": "MT SecurityCenter D66-CRW-F",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -49.0089,
+    "lon": 90.3985,
+    "alt_km": 0.27,
+    "nom_court": "…D66-CRW-F"
+   },
+   {
+    "nom": "MT DataCenter E2Q-NSG-Y",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.7299,
+    "lon": 11.5377,
+    "alt_km": 0.51,
+    "nom_court": "…E2Q-NSG-Y"
+   },
+   {
+    "nom": "MT DataCenter QVX-J88-J",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -22.2839,
+    "lon": 105.5225,
+    "alt_km": 1.27,
+    "nom_court": "…QVX-J88-J"
+   },
+   {
+    "nom": "MT SecurityCenter 9WB-HV7-P",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -69.5784,
+    "lon": 120.4294,
+    "alt_km": 1.07,
+    "nom_court": "…9WB-HV7-P"
+   },
+   {
+    "nom": "Shubin Mining Facility SM0-22",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 34.6217,
+    "lon": -88.308,
+    "alt_km": 0.03,
+    "nom_court": "…SM0-22"
+   },
+   {
+    "nom": "MT DataCenter D79-ECG-R",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -68.3881,
+    "lon": 56.9439,
+    "alt_km": 0.13,
+    "nom_court": "…D79-ECG-R"
+   },
+   {
+    "nom": "MT DataCenter TMG-XEV-2",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 80.0666,
+    "lon": 158.8008,
+    "alt_km": 1.0,
+    "nom_court": "…TMG-XEV-2"
+   },
+   {
+    "nom": "MT DataCenter 4HJ-LVE-A",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.8028,
+    "lon": 95.9817,
+    "alt_km": 0.89,
+    "nom_court": "…DataCenter 4HJ-LVE-A"
+   },
+   {
+    "nom": "MT SecurityCenter 4HJ-LVE-A",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -68.4005,
+    "lon": 86.4633,
+    "alt_km": 0.92,
+    "nom_court": "…SecurityCenter 4HJ-LVE-A"
+   },
+   {
+    "nom": "MT SecurityCenter E6C-BRT-M",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -26.2989,
+    "lon": 85.9536,
+    "alt_km": 1.52,
+    "nom_court": "…E6C-BRT-M"
+   },
+   {
+    "nom": "The Barrens",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -0.0991,
+    "lon": -76.5953,
+    "alt_km": 0.5,
+    "nom_court": "…Barrens"
+   },
+   {
+    "nom": "MT SecurityCenter GSW-NM3-E",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -5.2201,
+    "lon": 72.7733,
+    "alt_km": 1.12,
+    "nom_court": "…GSW-NM3-E"
+   },
+   {
+    "nom": "MT SecurityCenter 9PL-Q42-K",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -70.6091,
+    "lon": 96.7865,
+    "alt_km": 0.15,
+    "nom_court": "…9PL-Q42-K"
+   },
+   {
+    "nom": "MT SecurityCenter UDB-Z4W-2",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -12.1829,
+    "lon": 83.7646,
+    "alt_km": 0.83,
+    "nom_court": "…UDB-Z4W-2"
+   },
+   {
+    "nom": "Rayari Deltana Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.4424,
+    "lon": -136.9463,
+    "alt_km": 1.04,
+    "nom_court": "Rayari Deltana Research Outpost"
+   },
+   {
+    "nom": "MT SecurityCenter DRC-F2S-6",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -40.987,
+    "lon": 95.6791,
+    "alt_km": 0.41,
+    "nom_court": "…DRC-F2S-6"
+   },
+   {
+    "nom": "Shubin Mining Facility SM0-10",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.3791,
+    "lon": -84.8633,
+    "alt_km": 0.36,
+    "nom_court": "…SM0-10"
+   },
+   {
+    "nom": "MT SecurityCenter OEE-5RG-5",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -21.9361,
+    "lon": 79.1849,
+    "alt_km": 0.56,
+    "nom_court": "…OEE-5RG-5"
+   },
+   {
+    "nom": "Shubin Mining Facility SM0-18",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.5119,
+    "lon": -22.9438,
+    "alt_km": 0.23,
+    "nom_court": "…SM0-18"
+   },
+   {
+    "nom": "Clear View Emergency Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 23.1537,
+    "lon": -131.5256,
+    "alt_km": 0.01,
+    "nom_court": "Clear View Emergency Shelter"
+   },
+   {
+    "nom": "MT SecurityCenter SLP-VC3-W",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -16.7012,
+    "lon": 80.4937,
+    "alt_km": 0.49,
+    "nom_court": "…SLP-VC3-W"
+   },
+   {
+    "nom": "Port Tressler",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": 45.927,
+    "lon": 44.1919,
+    "alt_km": 125.79,
+    "nom_court": "Port Tressler"
+   },
+   {
+    "nom": "New Babbage",
+    "type": "LandingZone",
+    "categorie": "ville",
+    "lat": 48.0424,
+    "lon": 38.8462,
+    "alt_km": 0.02,
+    "nom_court": "New Babbage"
+   },
+   {
+    "nom": "Outpost 54",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -83.4322,
+    "lon": 7.2658,
+    "alt_km": 0.93,
+    "nom_court": "Outpost 54"
+   },
+   {
+    "nom": "The Necropolis",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 79.9811,
+    "lon": -68.5626,
+    "alt_km": 0.91,
+    "nom_court": "…Necropolis"
+   },
+   {
+    "nom": "Shubin Mining Facility SM0-13",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.6039,
+    "lon": -99.988,
+    "alt_km": 1.19,
+    "nom_court": "…SM0-13"
+   },
+   {
+    "nom": "Calhoun Pass Emergency Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 1.8152,
+    "lon": -20.3429,
+    "alt_km": 1.02,
+    "nom_court": "Calhoun Pass Emergency Shelter"
+   },
+   {
+    "nom": "Point Wain Emergency Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.6404,
+    "lon": -142.2819,
+    "alt_km": 1.69,
+    "nom_court": "Point Wain Emergency Shelter"
+   },
+   {
+    "nom": "Nuiqsut Emergency Shelter",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -38.8449,
+    "lon": -15.4779,
+    "alt_km": 0.02,
+    "nom_court": "Nuiqsut Emergency Shelter"
+   },
+   {
+    "nom": "Hela's Regret",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -29.3586,
+    "lon": -139.9138,
+    "alt_km": 0.1,
+    "nom_court": "Hela's Regret"
+   },
+   {
+    "nom": "Drifters",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -39.7708,
+    "lon": 115.5479,
+    "alt_km": 1.04,
+    "nom_court": "Drifters"
+   },
+   {
+    "nom": "Kelo Bottom",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.6801,
+    "lon": 25.6662,
+    "alt_km": 1.25,
+    "nom_court": "Kelo Bottom"
+   },
+   {
+    "nom": "Ghost Hollow",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 8.5655,
+    "lon": 97.3801,
+    "alt_km": 1.38,
+    "nom_court": "Ghost Hollow"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4396,
+  "om_source": "Valalol 2023"
+ },
+ "Calliope": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "MT SecurityCenter 6EE-GVH-9",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -5.1714,
+    "lon": 129.9255,
+    "alt_km": -0.083,
+    "nom_court": "…6EE-GVH-9"
+   },
+   {
+    "nom": "Shubin Processing Facility SPMC-5",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 4.6408,
+    "lon": 163.853,
+    "alt_km": -0.053,
+    "nom_court": "…SPMC-5"
+   },
+   {
+    "nom": "MT SecurityCenter PLM-9YW-Q",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -34.0945,
+    "lon": 101.1603,
+    "alt_km": -0.143,
+    "nom_court": "…PLM-9YW-Q"
+   },
+   {
+    "nom": "Shubin Processing Facility SPMC-11",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 33.0552,
+    "lon": -68.8476,
+    "alt_km": -0.113,
+    "nom_court": "…SPMC-11"
+   },
+   {
+    "nom": "MT SecurityCenter FQ5-URX-8",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -19.7465,
+    "lon": 117.951,
+    "alt_km": 0.007,
+    "nom_court": "…FQ5-URX-8"
+   },
+   {
+    "nom": "MT SecurityCenter KWS-GPZ-5",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.2385,
+    "lon": 97.8264,
+    "alt_km": -0.253,
+    "nom_court": "…KWS-GPZ-5"
+   },
+   {
+    "nom": "Shubin Processing Facility SPMC-14",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.1888,
+    "lon": -5.2893,
+    "alt_km": 0.027,
+    "nom_court": "…SPMC-14"
+   },
+   {
+    "nom": "MT SecurityCenter DXC-25G-L",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.9704,
+    "lon": 121.6988,
+    "alt_km": -0.263,
+    "nom_court": "…DXC-25G-L"
+   },
+   {
+    "nom": "Shubin Processing Facility SPMC-10",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.7675,
+    "lon": -161.6022,
+    "alt_km": -0.333,
+    "nom_court": "…SPMC-10"
+   },
+   {
+    "nom": "MT SecurityCenter CTB-B3U-1",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.8641,
+    "lon": 126.6752,
+    "alt_km": 0.167,
+    "nom_court": "…CTB-B3U-1"
+   },
+   {
+    "nom": "MT SecurityCenter H36-YBG-R",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -24.9642,
+    "lon": 108.3631,
+    "alt_km": -0.313,
+    "nom_court": "…H36-YBG-R"
+   },
+   {
+    "nom": "Regiment Downs",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -12.6884,
+    "lon": 104.8561,
+    "alt_km": -0.223,
+    "nom_court": "Regiment Downs"
+   },
+   {
+    "nom": "MT SecurityCenter JWB-D9L-4",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.5436,
+    "lon": 101.8411,
+    "alt_km": -0.263,
+    "nom_court": "…JWB-D9L-4"
+   },
+   {
+    "nom": "Shubin Processing Facility SPMC-3",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 2.1081,
+    "lon": -2.7408,
+    "alt_km": -0.293,
+    "nom_court": "…SPMC-3"
+   },
+   {
+    "nom": "MT SecurityCenter VD9-87R-P",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.1441,
+    "lon": 90.1271,
+    "alt_km": -0.323,
+    "nom_court": "…VD9-87R-P"
+   },
+   {
+    "nom": "Rayari Anvik Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 20.6722,
+    "lon": -145.3107,
+    "alt_km": -0.333,
+    "nom_court": "…Anvik Research Outpost"
+   },
+   {
+    "nom": "Shubin Mining Facility SMCa-6",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 5.9626,
+    "lon": 77.8949,
+    "alt_km": -0.293,
+    "nom_court": "…SMCa-6"
+   },
+   {
+    "nom": "Blighter's Run",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 27.4166,
+    "lon": -14.0336,
+    "alt_km": -0.213,
+    "nom_court": "Blighter's Run"
+   },
+   {
+    "nom": "Hasbin Hall",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -11.2312,
+    "lon": -39.4676,
+    "alt_km": -0.083,
+    "nom_court": "Hasbin Hall"
+   },
+   {
+    "nom": "Rayari Kaltag Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -31.2232,
+    "lon": 1.747,
+    "alt_km": -0.183,
+    "nom_court": "…Kaltag Research Outpost"
+   },
+   {
+    "nom": "Shubin Mining Facility SMCa-8",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.0809,
+    "lon": 46.5351,
+    "alt_km": -0.293,
+    "nom_court": "…SMCa-8"
+   },
+   {
+    "nom": "Hard Knocks",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 20.5851,
+    "lon": -166.4869,
+    "alt_km": 0.087,
+    "nom_court": "Hard Knocks"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4677,
+  "om_source": "Valalol 2023"
+ },
+ "Clio": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Rayari McGrath Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -3.1908,
+    "lon": -165.2648,
+    "alt_km": 0.343,
+    "nom_court": "…McGrath Research Outpost"
+   },
+   {
+    "nom": "Rayari Cantwell Research Outpost",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 25.0382,
+    "lon": 135.2513,
+    "alt_km": 0.343,
+    "nom_court": "…Cantwell Research Outpost"
+   },
+   {
+    "nom": "Tremonte",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.5872,
+    "lon": -57.7565,
+    "alt_km": 0.203,
+    "nom_court": "Tremonte"
+   },
+   {
+    "nom": "Kant's Peak",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 47.2348,
+    "lon": 106.1421,
+    "alt_km": 0.593,
+    "nom_court": "Kant's Peak"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4528,
+  "om_source": "Valalol 2023"
+ },
+ "Euterpe": {
+  "systeme": "Stanton",
+  "lieux": [
+   {
+    "nom": "Adair's Retreat",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.1274,
+    "lon": 140.8252,
+    "alt_km": 0.627,
+    "nom_court": "Adair's Retreat"
+   },
+   {
+    "nom": "Shanks",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 4.8998,
+    "lon": -1.2282,
+    "alt_km": 0.577,
+    "nom_court": "Shanks"
+   },
+   {
+    "nom": "Devlin Scrap & Salvage",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 6.9971,
+    "lon": 85.968,
+    "alt_km": 0.467,
+    "nom_court": "Devlin Scrap & Salvage"
+   },
+   {
+    "nom": "The Icebreaker",
+    "type": "NavPoint",
+    "categorie": "site",
+    "lat": 18.2029,
+    "lon": 101.9968,
+    "alt_km": 0.397,
+    "nom_court": "The Icebreaker"
+   },
+   {
+    "nom": "Bud's Growery",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 32.7197,
+    "lon": -73.7609,
+    "alt_km": 0.427,
+    "nom_court": "Bud's Growery"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.4745,
+  "om_source": "Valalol 2023"
+ },
+ "Pyro I": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Stag's Rut",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.5937,
+    "lon": 164.4396,
+    "alt_km": -0.37,
+    "nom_court": "Stag's Rut"
+   },
+   {
+    "nom": "Rustville",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 24.5263,
+    "lon": -121.5432,
+    "alt_km": -0.2,
+    "nom_court": "Rustville"
+   },
+   {
+    "nom": "Lazarus Transport Hub Tithonus-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.4363,
+    "lon": -58.9478,
+    "alt_km": 0.24,
+    "nom_court": "…Tithonus-III"
+   },
+   {
+    "nom": "Lazarus Transport Hub Phoenix-III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 21.6135,
+    "lon": 134.4911,
+    "alt_km": 0.01,
+    "nom_court": "…Phoenix-III"
+   },
+   {
+    "nom": "Gray Gardens Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.2492,
+    "lon": 162.4127,
+    "alt_km": -0.05,
+    "nom_court": "Gray Gardens Depot"
+   },
+   {
+    "nom": "Lazarus Transport Hub Tithonus-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.9686,
+    "lon": -73.8108,
+    "alt_km": 0.15,
+    "nom_court": "…Tithonus-I"
+   },
+   {
+    "nom": "Lazarus Transport Hub Phoenix-I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 33.8287,
+    "lon": 114.3402,
+    "alt_km": 0.13,
+    "nom_court": "…Phoenix-I"
+   },
+   {
+    "nom": "Lazarus Transport Hub Phoenix-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 17.0274,
+    "lon": 110.7571,
+    "alt_km": 0.36,
+    "nom_court": "…Phoenix-II"
+   },
+   {
+    "nom": "Lazarus Transport Hub Tithonus-II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -31.7226,
+    "lon": -49.1482,
+    "alt_km": 0.83,
+    "nom_court": "…Tithonus-II"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Monox": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Sunset Mesa",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.5549,
+    "lon": -35.1193,
+    "alt_km": 0.81,
+    "nom_court": "Sunset Mesa"
+   },
+   {
+    "nom": "Arid Reach",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -10.0882,
+    "lon": 90.6945,
+    "alt_km": 0.01,
+    "nom_court": "Arid Reach"
+   },
+   {
+    "nom": "Last Ditch",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 73.8417,
+    "lon": -166.2919,
+    "alt_km": 0.3,
+    "nom_court": "Last Ditch"
+   },
+   {
+    "nom": "Ostler's Claim",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -14.8771,
+    "lon": -6.0959,
+    "alt_km": 0.61,
+    "nom_court": "Ostler's Claim"
+   },
+   {
+    "nom": "Yang's Place",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -25.6837,
+    "lon": -15.1121,
+    "alt_km": 0.92,
+    "nom_court": "Yang's Place"
+   },
+   {
+    "nom": "Jackson's Swap",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.9031,
+    "lon": -32.6867,
+    "alt_km": 1.02,
+    "nom_court": "Jackson's Swap"
+   },
+   {
+    "nom": "Slowburn Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 74.1971,
+    "lon": -164.5685,
+    "alt_km": 0.31,
+    "nom_court": "Slowburn Depot"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Bloom": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "The Golden Riviera",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.8027,
+    "lon": 158.2577,
+    "alt_km": 0.06,
+    "nom_court": "…Golden Riviera"
+   },
+   {
+    "nom": "Shepherd's Rest",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -29.2312,
+    "lon": 85.3257,
+    "alt_km": 0.01,
+    "nom_court": "Shepherd's Rest"
+   },
+   {
+    "nom": "Windfall",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.6884,
+    "lon": -71.7486,
+    "alt_km": 0.7,
+    "nom_court": "Windfall"
+   },
+   {
+    "nom": "Shadowfall",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.9162,
+    "lon": 102.9242,
+    "alt_km": 0.01,
+    "nom_court": "Shadowfall"
+   },
+   {
+    "nom": "Bueno Ravine",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -7.9709,
+    "lon": -65.3551,
+    "alt_km": 0.9,
+    "nom_court": "Bueno Ravine"
+   },
+   {
+    "nom": "Narena's Rest",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.6293,
+    "lon": 162.7328,
+    "alt_km": 0.42,
+    "nom_court": "Narena's Rest"
+   },
+   {
+    "nom": "The Yard",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 18.6061,
+    "lon": 28.7727,
+    "alt_km": 0.02,
+    "nom_court": "…Yard"
+   },
+   {
+    "nom": "Frigid Knot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -55.9315,
+    "lon": 5.9018,
+    "alt_km": 0.06,
+    "nom_court": "Frigid Knot"
+   },
+   {
+    "nom": "Carver's Ridge",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.6649,
+    "lon": -61.537,
+    "alt_km": 0.59,
+    "nom_court": "Carver's Ridge"
+   },
+   {
+    "nom": "Prospect Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.2818,
+    "lon": -66.708,
+    "alt_km": 0.37,
+    "nom_court": "Prospect Depot"
+   },
+   {
+    "nom": "Orbituary",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": 15.5392,
+    "lon": -62.1433,
+    "alt_km": 429.87,
+    "nom_court": "Orbituary"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Pyro V": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.428654,
+  "om_source": "releve HUD 02/12 (OM-1 : 11 161,0739 km du centre)"
+ },
+ "Pyro IV": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Fallow Field",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.1787,
+    "lon": -68.84,
+    "alt_km": 2.03,
+    "nom_court": "Fallow Field"
+   },
+   {
+    "nom": "Farro Data Center IX",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -43.5504,
+    "lon": -61.9839,
+    "alt_km": 0.58,
+    "nom_court": "…IX"
+   },
+   {
+    "nom": "Farro Data Center I",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 3.1843,
+    "lon": -32.4886,
+    "alt_km": 0.03,
+    "nom_court": "…I"
+   },
+   {
+    "nom": "Chawla's Beach",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 36.1057,
+    "lon": -160.6913,
+    "alt_km": 0.03,
+    "nom_court": "Chawla's Beach"
+   },
+   {
+    "nom": "Goner's Deal",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.1687,
+    "lon": -55.4157,
+    "alt_km": 1.81,
+    "nom_court": "Goner's Deal"
+   },
+   {
+    "nom": "Farro Data Center VIII",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 57.6765,
+    "lon": 36.905,
+    "alt_km": 0.18,
+    "nom_court": "…VIII"
+   },
+   {
+    "nom": "Sacren's Plot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.261,
+    "lon": -157.5377,
+    "alt_km": 0.05,
+    "nom_court": "Sacren's Plot"
+   },
+   {
+    "nom": "Farro Data Center VII",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 72.4166,
+    "lon": 141.25,
+    "alt_km": 0.01,
+    "nom_court": "…VII"
+   },
+   {
+    "nom": "Farro Data Center VI",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.5536,
+    "lon": 74.279,
+    "alt_km": 0.01,
+    "nom_court": "…VI"
+   },
+   {
+    "nom": "Farro Data Center V",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -9.6638,
+    "lon": 104.2655,
+    "alt_km": 0.33,
+    "nom_court": "…V"
+   },
+   {
+    "nom": "Dinger's Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 55.7356,
+    "lon": -58.8597,
+    "alt_km": 2.0,
+    "nom_court": "Dinger's Depot"
+   },
+   {
+    "nom": "Farro Data Center II",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -13.4601,
+    "lon": 2.7595,
+    "alt_km": 0.02,
+    "nom_court": "…II"
+   },
+   {
+    "nom": "Farro Data Center IV",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -45.7557,
+    "lon": 90.6623,
+    "alt_km": 0.57,
+    "nom_court": "…IV"
+   },
+   {
+    "nom": "Farro Data Center X",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -69.36,
+    "lon": -111.0211,
+    "alt_km": 0.24,
+    "nom_court": "…X"
+   },
+   {
+    "nom": "Farro Data Center III",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -30.1367,
+    "lon": 45.121,
+    "alt_km": 0.04,
+    "nom_court": "…III"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.480528,
+  "om_source": "releve HUD 02/12 (OM-1 : 475,8417 km du centre)"
+ },
+ "Ignis": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Ashland",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 42.1381,
+    "lon": -175.0042,
+    "alt_km": 2.75,
+    "nom_court": "Ashland"
+   },
+   {
+    "nom": "Kabir's Post",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 15.9263,
+    "lon": 114.1218,
+    "alt_km": 3.28,
+    "nom_court": "Kabir's Post"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Vatra": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Seer's Canyon",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -18.9945,
+    "lon": 76.0128,
+    "alt_km": 1.67,
+    "nom_court": "Seer's Canyon"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Adir": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Prophet's Peak",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 20.966,
+    "lon": -125.4564,
+    "alt_km": 1.33,
+    "nom_court": "Prophet's Peak"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Fairo": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Feo Canyon Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 12.0104,
+    "lon": -148.9202,
+    "alt_km": -0.0,
+    "nom_court": "Feo Canyon Depot"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Fuego": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Vuur": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.45,
+  "om_source": "suppose (aucune donnee)"
+ },
+ "Terminus": {
+  "systeme": "Pyro",
+  "lieux": [
+   {
+    "nom": "Last Landings",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.5792,
+    "lon": -177.4445,
+    "alt_km": 0.01,
+    "nom_court": "Last Landings"
+   },
+   {
+    "nom": "Watcher's Depot",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 21.1205,
+    "lon": -131.8189,
+    "alt_km": 1.25,
+    "nom_court": "Watcher's Depot"
+   },
+   {
+    "nom": "Scarper's Turn",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 0.0501,
+    "lon": 172.0741,
+    "alt_km": 0.05,
+    "nom_court": "Scarper's Turn"
+   },
+   {
+    "nom": "Kinder Plots",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.7985,
+    "lon": 168.5775,
+    "alt_km": 1.3,
+    "nom_court": "Kinder Plots"
+   },
+   {
+    "nom": "Bullock's Reach",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -19.0235,
+    "lon": 2.0007,
+    "alt_km": 0.66,
+    "nom_court": "Bullock's Reach"
+   },
+   {
+    "nom": "Stonetree",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -23.856,
+    "lon": 171.627,
+    "alt_km": 1.35,
+    "nom_court": "Stonetree"
+   },
+   {
+    "nom": "Ruin Station",
+    "type": "Manmade",
+    "categorie": "orbite",
+    "lat": -12.9512,
+    "lon": 136.1997,
+    "alt_km": 163.32,
+    "nom_court": "Ruin Station"
+   },
+   {
+    "nom": "Rough Landing",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 15.8758,
+    "lon": -136.4811,
+    "alt_km": 0.04,
+    "nom_court": "Rough Landing"
+   },
+   {
+    "nom": "Canard View",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -20.8142,
+    "lon": 138.1469,
+    "alt_km": 2.25,
+    "nom_court": "Canard View"
+   },
+   {
+    "nom": "Blackrock Exchange",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.2996,
+    "lon": 137.9638,
+    "alt_km": 1.91,
+    "nom_court": "Blackrock Exchange"
+   },
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ],
+  "om_rayons": 1.489,
+  "om_source": "releve HUD 02/12 (OM-1 : 424,3649 km du centre)"
+ },
+ "Nyx I": {
+  "systeme": "Nyx",
+  "om_rayons": 1.4368,
+  "om_source": "releve HUD 03/12 (OM-1 : 1 436,8004 km du centre)",
+  "lieux": [
+   {
+    "nom": "OM-1",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-2",
+    "type": "OM",
+    "categorie": "om",
+    "lat": -90,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-5",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 0,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-3",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 90,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-6",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": 180,
+    "alt_km": null
+   },
+   {
+    "nom": "OM-4",
+    "type": "OM",
+    "categorie": "om",
+    "lat": 0,
+    "lon": -90,
+    "alt_km": null
+   }
+  ]
+ }
+}

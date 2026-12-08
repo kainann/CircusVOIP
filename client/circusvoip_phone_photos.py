@@ -24,14 +24,21 @@ Grille de DEUX colonnes, sans libelle sous les vignettes (decision du
 designe la barre d'onglets, ou l'on remonte depuis la premiere ligne.
 
 App NON-jeu (CAPTURES_KEYBOARD = False) : navigation via handle_nav/handle_back.
+
+[0.5] Tablette (TABLETTE = True, decision du 04/12) : grande grille sur
+toute la largeur, NB_COLS_TABLETTE colonnes, vignettes preparees a la
+densite reelle (agrandissement de la tablette x echelle Windows) pour
+rester nettes. Entree ouvre la meme visionneuse que sur le telephone. Le
+mode se lit a la largeur de l'app : resizeEvent reconstruit la grille au
+passage telephone <-> tablette.
 """
 
 from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import Qt, QSize, QRectF
-from PySide6.QtGui import QPixmap, QColor, QPainter, QFont, QPen
+from PySide6.QtCore import Qt, QSize, QRectF, QTimer
+from PySide6.QtGui import QPixmap, QColor, QPainter, QFont, QPen, QGuiApplication
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout, QGridLayout, QScrollArea,
     QFrame, QStackedWidget, QSizePolicy,
@@ -44,6 +51,34 @@ from circusvoip_phone_apps import PhoneApp
 # la barre ne se peint pas).
 # /!\ circusvoip_phone_annuaire DOIT figurer dans RELEASE_FILES.
 from circusvoip_phone_annuaire import _Onglets
+
+# [0.5 04/12] Couleurs de la liste (la visionneuse reste noire).
+_PH_FOND = "#ffffff"
+_PH_TITRE = "#1a1a1a"
+_PH_LIGNE = "#eceef0"
+_PH_SEL_FOND = "rgba(47,111,237,0.14)"
+_PH_SEL_BORD = "#2f6fed"
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) : ces globales
+# prennent la palette du mode choisi ; l'app est reconstruite a sa
+# prochaine ouverture. Clair = les valeurs ci-dessus, inchangees.
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _palette_theme(globals(), {
+        "_PH_FOND": _PH_FOND,
+        "_PH_TITRE": _PH_TITRE,
+        "_PH_LIGNE": _PH_LIGNE,
+        "_PH_SEL_FOND": _PH_SEL_FOND,
+        "_PH_SEL_BORD": _PH_SEL_BORD,
+    }, {
+        "_PH_FOND": "#0d1117",
+        "_PH_TITRE": "#e6edf3",
+        "_PH_LIGNE": "#30363d",
+        "_PH_SEL_FOND": "rgba(59,124,240,0.22)",
+        "_PH_SEL_BORD": "#3b7cf0",
+    })
 
 
 def _make_app_icon(size: int = 128):
@@ -169,10 +204,35 @@ def _list_recues() -> list:
     return [f for _ts, f in out]
 
 
+class _Vignette(QWidget):
+    """[0.5] Vignette de tablette : fond noir arrondi, image centree,
+    peinte depuis une image preparee a la densite de l'ecran."""
+
+    def __init__(self, pix, parent=None):
+        super().__init__(parent)
+        self._pix = pix
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#000000"))
+        p.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        pix = self._pix
+        if pix is not None and not pix.isNull():
+            k = pix.devicePixelRatio() or 1.0
+            w, h = pix.width() / k, pix.height() / k
+            cible = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+            p.drawPixmap(cible, pix, QRectF(pix.rect()))
+        p.end()
+
+
 class _PhotoCell(QFrame):
     """Une vignette de la grille. Pas de libelle : l'image seule."""
 
-    def __init__(self, path: str, cell_w: int, cell_h: int, parent=None):
+    def __init__(self, path: str, cell_w: int, cell_h: int, parent=None,
+                 densite: float = 1.0):
         super().__init__(parent)
         self._path = path
         self.setObjectName("PhotoCell")
@@ -183,15 +243,26 @@ class _PhotoCell(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         lay.setSpacing(0)
-        thumb = QLabel()
-        thumb.setAlignment(Qt.AlignCenter)
-        thumb.setStyleSheet("background:#000000; border-radius:6px;")
-        lay.addWidget(thumb, 1)
         pix = QPixmap(path)
-        if not pix.isNull():
-            pix = pix.scaled(QSize(cell_w - 8, cell_h - 8),
-                             Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            thumb.setPixmap(pix)
+        k = max(1.0, float(densite))
+        if k > 1.0:
+            # [0.5] Tablette : image preparee en pixels d'ecran et peinte
+            # directement (un QLabel la redessine a sa propre densite, 1
+            # dans la scene, donc floue une fois agrandie).
+            if not pix.isNull():
+                pix = pix.scaled(QSize(int((cell_w - 8) * k), int((cell_h - 8) * k)),
+                                 Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                pix.setDevicePixelRatio(k)
+            lay.addWidget(_Vignette(pix), 1)
+        else:
+            thumb = QLabel()
+            thumb.setAlignment(Qt.AlignCenter)
+            thumb.setStyleSheet("background:#000000; border-radius:6px;")
+            lay.addWidget(thumb, 1)
+            if not pix.isNull():
+                pix = pix.scaled(QSize(cell_w - 8, cell_h - 8),
+                                 Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                thumb.setPixmap(pix)
         self.set_nav_selected(False)
 
     def path(self) -> str:
@@ -201,7 +272,7 @@ class _PhotoCell(QFrame):
         self.setStyleSheet(
             "QFrame#PhotoCell { background:%s; border:2px solid %s; "
             "border-radius:8px; }"
-            % (("rgba(47,111,237,0.14)", "#2f6fed") if sel
+            % ((_PH_SEL_FOND, _PH_SEL_BORD) if sel
                else ("transparent", "transparent")))
 
 
@@ -225,6 +296,8 @@ class PhotosApp(PhoneApp):
     # le dessin echoue (gere dans _make_app_icon).
     _icon_cache = None
     APP_ICON = _LazyPolaroidIcon()
+    # [0.5] Toute la largeur de la tablette (cf. en-tete).
+    TABLETTE = True
 
     def __init__(self, screen_w, screen_h, screen_radius, services,
                  parent=None):
@@ -236,6 +309,10 @@ class PhotosApp(PhoneApp):
         self._nav_index = 0
         self._tab = 0                # 0 = Mes Photos, 1 = Photos Recues
         self._view_path = None       # photo affichee en plein ecran (ou None)
+        # [0.5] Grille construite : colonnes et largeur (None = pas encore).
+        self._grille_cols = None
+        self._grille_w = 0
+        self._regrille_prevu = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -245,12 +322,12 @@ class PhotosApp(PhoneApp):
 
         # --- Page LISTE ---
         self._page_list = QWidget()
-        self._page_list.setStyleSheet("background:#ffffff;")
+        self._page_list.setStyleSheet(f"background:{_PH_FOND};")
         lv = QVBoxLayout(self._page_list)
         lv.setContentsMargins(0, 0, 0, 0)
         lv.setSpacing(0)
         title = QLabel("Photos")
-        title.setStyleSheet("color:#1a1a1a; font-size:15pt; font-weight:bold; "
+        title.setStyleSheet(f"color:{_PH_TITRE}; font-size:15pt; font-weight:bold; "
                             "background:transparent; padding:14px 16px 8px 16px;")
         lv.addWidget(title)
         self._onglets = _Onglets(["Mes Photos", "Photos Reçues"],
@@ -258,7 +335,7 @@ class PhotosApp(PhoneApp):
         lv.addWidget(self._onglets)
         sep = QFrame()
         sep.setFixedHeight(1)
-        sep.setStyleSheet("background:#eceef0; border:none;")
+        sep.setStyleSheet(f"background:{_PH_LIGNE}; border:none;")
         lv.addWidget(sep)
 
         self._scroll = QScrollArea()
@@ -305,6 +382,40 @@ class PhotosApp(PhoneApp):
 
     # --- cycle de vie ---
     NB_COLS = 2
+    NB_COLS_TABLETTE = 3     # [0.5] grande grille, vignettes plus grandes
+
+    def _en_tablette(self) -> bool:
+        """[0.5] Vrai quand l'app est nettement plus large qu'un ecran de
+        telephone : la tablette lui donne toute sa largeur."""
+        return self.width() > self._screen_w * 1.5
+
+    def _densite(self) -> float:
+        """[0.5] Pixels d'ecran par pixel de l'app, en tablette :
+        agrandissement (pose par la tablette sur son porteur) x echelle
+        Windows."""
+        try:
+            f = float(getattr(self.window(), "facteur", 1.0) or 1.0)
+            d = float(QGuiApplication.primaryScreen().devicePixelRatio())
+        except Exception:
+            return 1.0
+        return max(1.0, min(4.0, f * d))
+
+    def resizeEvent(self, ev):
+        """[0.5] Passage telephone <-> tablette : la grille change de
+        colonnes et de taille de vignettes. Reconstruite une fois, apres
+        les redimensionnements en rafale."""
+        super().resizeEvent(ev)
+        if self._grille_cols is None or self._regrille_prevu:
+            return
+        cols = self.NB_COLS_TABLETTE if self._en_tablette() else self.NB_COLS
+        if cols != self._grille_cols or (
+                cols != self.NB_COLS and abs(self.width() - self._grille_w) > 4):
+            self._regrille_prevu = True
+            QTimer.singleShot(0, self._regriller)
+
+    def _regriller(self):
+        self._regrille_prevu = False
+        self._rebuild(garder_curseur=True)
 
     def on_show(self):
         """(Re)construit la galerie a chaque ouverture (de nouvelles photos
@@ -353,13 +464,27 @@ class PhotosApp(PhoneApp):
         self._grid_host.setVisible(not vide)
 
         # Cellule carree, deux par ligne, marges et espacement deduits.
-        dispo = max(80, self._screen_w - 16 - self._grid.spacing())
-        cell_w = int(dispo / self.NB_COLS)
+        # [0.5] En tablette : NB_COLS_TABLETTE par ligne sur toute la
+        # largeur (barre de defilement deduite), vignettes a la densite
+        # de l'ecran. Telephone : inchange.
+        if self._en_tablette():
+            cols = self.NB_COLS_TABLETTE
+            barre = self._scroll.verticalScrollBar().sizeHint().width()
+            dispo = max(80, self.width() - 16 - barre
+                        - self._grid.spacing() * (cols - 1))
+            densite = self._densite()
+        else:
+            cols = self.NB_COLS
+            dispo = max(80, self._screen_w - 16 - self._grid.spacing())
+            densite = 1.0
+        cell_w = int(dispo / cols)
         cell_h = int(cell_w * 0.75)
         for i, path in enumerate(self._paths):
-            cell = _PhotoCell(path, cell_w, cell_h)
-            self._grid.addWidget(cell, i // self.NB_COLS, i % self.NB_COLS)
+            cell = _PhotoCell(path, cell_w, cell_h, densite=densite)
+            self._grid.addWidget(cell, i // cols, i % cols)
             self._cells.append(cell)
+        self._grille_cols = cols
+        self._grille_w = self.width()
 
         if not garder_curseur:
             self._nav_index = 0 if self._paths else -1
@@ -415,7 +540,7 @@ class PhotosApp(PhoneApp):
             return True
 
         n = len(self._cells)
-        cols = self.NB_COLS
+        cols = self._grille_cols or self.NB_COLS
 
         if direction == "up":
             if self._nav_index < 0:

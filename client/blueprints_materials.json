@@ -3211,6 +3211,50 @@
       }
     ]
   },
+  "bp_craft_kap_combat_heavy_arms_01_01_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_arms_01_01_01",
+    "produced_display": "Monolith Armor Arms",
+    "craft_time": "0d 0h 4m 0s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_arms_01_04_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_arms_01_04_01",
+    "produced_display": "Monolith Armor Arms Shadowflux",
+    "craft_time": "0d 0h 4m 0s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      }
+    ]
+  },
   "bp_craft_kap_combat_heavy_arms_02_01_01": {
     "category": "fpsgear/armour/combat/heavy",
     "produced_item": "kap_combat_heavy_arms_02_01_01",
@@ -3411,6 +3455,94 @@
         "quantity": "0.04",
         "unit": "SCU",
         "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_backpack_01_01_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_backpack_01_01_01",
+    "produced_display": "Monolith Backpack",
+    "craft_time": "0d 0h 1m 45s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_backpack_01_04_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_backpack_01_04_01",
+    "produced_display": "Monolith Backpack Shadowflux",
+    "craft_time": "0d 0h 1m 45s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_core_01_01_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_core_01_01_01",
+    "produced_display": "Monolith Armor Core",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_core_01_04_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_core_01_04_01",
+    "produced_display": "Monolith Armor Core Shadowflux",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
       }
     ]
   },
@@ -3617,6 +3749,35 @@
       }
     ]
   },
+  "bp_craft_kap_combat_heavy_helmet_01_01_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_helmet_01_01_01",
+    "produced_display": "kap combat heavy helmet 01 01 01",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.01",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
   "bp_craft_kap_combat_heavy_helmet_02_01_01": {
     "category": "fpsgear/armour/combat/heavy",
     "produced_item": "kap_combat_heavy_helmet_02_01_01",
@@ -3817,6 +3978,64 @@
         "quantity": "0.03",
         "unit": "SCU",
         "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_legs_01_01_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_legs_01_01_01",
+    "produced_display": "Monolith Armor Legs",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
+  "bp_craft_kap_combat_heavy_legs_01_04_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_legs_01_04_01",
+    "produced_display": "Monolith Armor Legs Shadowflux",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
       }
     ]
   },
@@ -4310,6 +4529,21 @@
         "quantity": "0.06",
         "unit": "SCU",
         "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
+  "bp_craft_qrt_utility_heavy_backpack_01_05_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "qrt_utility_heavy_backpack_01_05_01",
+    "produced_display": "qrt utility heavy backpack 01 05 01",
+    "craft_time": "0d 0h 1m 45s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
       }
     ]
   },
@@ -5051,6 +5285,35 @@
         "quantity": "0.06",
         "unit": "SCU",
         "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      }
+    ]
+  },
+  "kap_combat_heavy_helmet_01_04_01": {
+    "category": "fpsgear/armour/combat/heavy",
+    "produced_item": "kap_combat_heavy_helmet_01_04_01",
+    "produced_display": "Kap Combat Heavy Helmet 01 04 01",
+    "craft_time": "0d 0h 4m 10s",
+    "materials": [
+      {
+        "name": "ouratite",
+        "display": "Ouratite",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "989f9b73-f636-4f35-a81d-579dcbe3f0ab"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.01",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
       }
     ]
   },
@@ -7683,8 +7946,8 @@
   },
   "bp_craft_slaver_armor_light_core_01_01_15": {
     "category": "fpsgear/armour/combat/light",
-    "produced_item": "slaver_armor_light_core_01_01_15",
-    "produced_display": "Calico Core Desert",
+    "produced_item": "slaver_combat_light_core_01_04_01",
+    "produced_display": "Slaver Armor Light Core 01 01 15",
     "craft_time": "0d 0h 2m 10s",
     "materials": [
       {
@@ -12704,6 +12967,35 @@
       }
     ]
   },
+  "bp_craft_omc_utility_heavy_arms_01_03_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "omc_utility_heavy_arms_01_03_01",
+    "produced_display": "omc utility heavy arms 01 03 01",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
   "bp_craft_omc_utility_heavy_core_01_01_01": {
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "omc_utility_heavy_core_01_01_01",
@@ -12824,6 +13116,35 @@
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "omc_utility_heavy_core_01_02_01",
     "produced_display": "Corbel Core Crush",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
+  "bp_craft_omc_utility_heavy_core_01_03_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "omc_utility_heavy_core_01_03_01",
+    "produced_display": "omc utility heavy core 01 03 01",
     "craft_time": "0d 0h 1m 30s",
     "materials": [
       {
@@ -12994,6 +13315,35 @@
       }
     ]
   },
+  "bp_craft_omc_utility_heavy_helmet_01_03_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "omc_utility_heavy_helmet_01_03_01",
+    "produced_display": "omc utility heavy helmet 01 03 01",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.01",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
   "bp_craft_omc_utility_heavy_legs_01_01_01": {
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "omc_utility_heavy_legs_01_01_01",
@@ -13114,6 +13464,35 @@
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "omc_utility_heavy_legs_01_02_01",
     "produced_display": "Corbel Legs Crush",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "titanium",
+        "display": "Titanium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "07570c9f-fdf6-4bca-a56b-c42809ec0e01"
+      }
+    ]
+  },
+  "bp_craft_omc_utility_heavy_legs_01_03_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "omc_utility_heavy_legs_01_03_01",
+    "produced_display": "omc utility heavy legs 01 03 01",
     "craft_time": "0d 0h 1m 30s",
     "materials": [
       {
@@ -13313,6 +13692,35 @@
       }
     ]
   },
+  "bp_craft_qrt_utility_heavy_arms_01_04_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "qrt_utility_heavy_arms_01_04_01",
+    "produced_display": "qrt utility heavy arms 01 04 01",
+    "craft_time": "0d 0h 4m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "savrilium",
+        "display": "Savrilium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
   "bp_craft_qrt_utility_heavy_core_01_01_01": {
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "qrt_utility_heavy_core_01_01_01",
@@ -13487,6 +13895,35 @@
       }
     ]
   },
+  "bp_craft_qrt_utility_heavy_core_01_04_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "qrt_utility_heavy_core_01_04_01",
+    "produced_display": "qrt utility heavy core 01 04 01",
+    "craft_time": "0d 0h 4m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "savrilium",
+        "display": "Savrilium",
+        "quantity": "0.07",
+        "unit": "SCU",
+        "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
   "bp_craft_qrt_utility_heavy_helmet_01_01_01": {
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "qrt_utility_heavy_helmet_01_01_01",
@@ -13607,6 +14044,35 @@
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "qrt_utility_heavy_helmet_01_01_17",
     "produced_display": "Palatino Helmet Metropolis",
+    "craft_time": "0d 0h 4m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.01",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "savrilium",
+        "display": "Savrilium",
+        "quantity": "0.05",
+        "unit": "SCU",
+        "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
+  "bp_craft_qrt_utility_heavy_helmet_01_04_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "qrt_utility_heavy_helmet_01_04_01",
+    "produced_display": "qrt utility heavy helmet 01 04 01",
     "craft_time": "0d 0h 4m 30s",
     "materials": [
       {
@@ -13781,6 +14247,35 @@
     "category": "fpsgear/armour/engineer/heavy",
     "produced_item": "qrt_utility_heavy_legs_01_01_17",
     "produced_display": "Palatino Legs Metropolis",
+    "craft_time": "0d 0h 4m 30s",
+    "materials": [
+      {
+        "name": "laranite",
+        "display": "Laranite",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "7f4599b0-a2b2-4178-8c7e-13292054ab20"
+      },
+      {
+        "name": "aslarite",
+        "display": "Aslarite",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "fde0cd65-8827-4b23-804d-cc8845dfa7ac"
+      },
+      {
+        "name": "savrilium",
+        "display": "Savrilium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "4a47cad8-0271-4048-b19b-d9b52521fc20"
+      }
+    ]
+  },
+  "bp_craft_qrt_utility_heavy_legs_01_04_01": {
+    "category": "fpsgear/armour/engineer/heavy",
+    "produced_item": "qrt_utility_heavy_legs_01_04_01",
+    "produced_display": "qrt utility heavy legs 01 04 01",
     "craft_time": "0d 0h 4m 30s",
     "materials": [
       {
@@ -16362,6 +16857,21 @@
       }
     ]
   },
+  "bp_craft_vgl_flightsuit_01_03_01": {
+    "category": "fpsgear/armour/flightsuit",
+    "produced_item": "vgl_flightsuit_01_03_01",
+    "produced_display": "vgl flightsuit 01 03 01",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "silicon",
+        "display": "Silicon",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "7bbd3197-a6e1-49b3-a495-0b7ef4f8ce40"
+      }
+    ]
+  },
   "bp_craft_vgl_flightsuit_helmet_01_02_01": {
     "category": "fpsgear/armour/flightsuit",
     "produced_item": "vgl_flightsuit_helmet_01_02_01",
@@ -16497,6 +17007,21 @@
       }
     ]
   },
+  "bp_craft_vgl_flightsuit_helmet_01_11_01": {
+    "category": "fpsgear/armour/flightsuit",
+    "produced_item": "vgl_flightsuit_helmet_01_11_01",
+    "produced_display": "vgl flightsuit helmet 01 11 01",
+    "craft_time": "0d 0h 1m 30s",
+    "materials": [
+      {
+        "name": "silicon",
+        "display": "Silicon",
+        "quantity": "0.03",
+        "unit": "SCU",
+        "guid": "7bbd3197-a6e1-49b3-a495-0b7ef4f8ce40"
+      }
+    ]
+  },
   "bp_craft_qrt_specialist_heavy_arms_01_01_01": {
     "category": "fpsgear/armour/hunter/heavy",
     "produced_item": "qrt_specialist_heavy_arms_01_01_01",
@@ -16587,7 +17112,7 @@
   "bp_craft_qrt_specialist_heavy_arms_01_01_13": {
     "category": "fpsgear/armour/hunter/heavy",
     "produced_item": "qrt_specialist_heavy_arms_01_01_13",
-    "produced_display": "Antium Arms Maroon",
+    "produced_display": "Antium Helmet Jet",
     "craft_time": "0d 0h 4m 30s",
     "materials": [
       {
@@ -16964,7 +17489,7 @@
   "bp_craft_qrt_specialist_heavy_helmet_01_01_12": {
     "category": "fpsgear/armour/hunter/heavy",
     "produced_item": "qrt_specialist_heavy_helmet_01_01_12",
-    "produced_display": "Antium Helmet Jet",
+    "produced_display": "Antium Core Jet",
     "craft_time": "0d 0h 4m 30s",
     "materials": [
       {
@@ -24232,6 +24757,35 @@
       }
     ]
   },
+  "bp_craft_gmni_lmg_ballistic_01_collector02": {
+    "category": "fpsgear/weapons/lmg",
+    "produced_item": "gmni_lmg_ballistic_01_collector02",
+    "produced_display": "F55 \"Shadowflux\" LMG",
+    "craft_time": "0d 0h 4m 0s",
+    "materials": [
+      {
+        "name": "lindinium",
+        "display": "Lindinium",
+        "quantity": "0.06",
+        "unit": "SCU",
+        "guid": "392b4dca-449a-4d4d-8fef-beab024d9ee7"
+      },
+      {
+        "name": "hephaestanite",
+        "display": "Hephaestanite",
+        "quantity": "0.04",
+        "unit": "SCU",
+        "guid": "61189578-ed7a-4491-9774-37ae2f82b8b0"
+      },
+      {
+        "name": "iron",
+        "display": "Iron",
+        "quantity": "0.03",
+        "unit": "SCU",
+        "guid": "f386a33c-ac9a-400a-a7b8-fe1fc7c8d270"
+      }
+    ]
+  },
   "bp_craft_gmni_lmg_ballistic_01_firerats01": {
     "category": "fpsgear/weapons/lmg",
     "produced_item": "gmni_lmg_ballistic_01_firerats01",
@@ -26259,6 +26813,35 @@
         "quantity": "3",
         "unit": "unit",
         "guid": "38d7d7e9-819b-4351-a40e-7b764cb304e6"
+      }
+    ]
+  },
+  "bp_craft_lbco_rifle_energy_01_mr01": {
+    "category": "fpsgear/weapons/rifle",
+    "produced_item": "lbco_rifle_energy_01_mr01",
+    "produced_display": "Skarnov \"Raider Camo\" Rifle",
+    "craft_time": "0d 0h 2m 30s",
+    "materials": [
+      {
+        "name": "corundum",
+        "display": "Corundum",
+        "quantity": "0.04",
+        "unit": "SCU",
+        "guid": "4236c16b-c47f-4083-9e26-4313733f2326"
+      },
+      {
+        "name": "copper",
+        "display": "Copper",
+        "quantity": "0.02",
+        "unit": "SCU",
+        "guid": "a789f57a-e12b-4bcd-8132-e0c03d84fc89"
+      },
+      {
+        "name": "harvestable_mineral_1h_sadaryx",
+        "display": "Sadaryx",
+        "quantity": "1",
+        "unit": "unit",
+        "guid": "51b456cd-e73e-42a8-b36e-0bf6fbe29ce6"
       }
     ]
   },
@@ -33888,7 +34471,7 @@
   },
   "bp_craft_powr_sasu_s02_daybreak_scitem": {
     "category": "vehiclegear/powerplant",
-    "produced_item": "powr_lplt_s02_fullforce_scitem",
+    "produced_item": "powr_sasu_s02_daybreak_scitem",
     "produced_display": "DayBreak",
     "craft_time": "0d 0h 18m 0s",
     "materials": [
@@ -34410,7 +34993,7 @@
   },
   "bp_craft_qdrv_just_s01_goliath_scitem": {
     "category": "vehiclegear/quantumdrive/size1",
-    "produced_item": "qdrv_acas_s01_foxfire_scitem",
+    "produced_item": "qdrv_just_s01_goliath_scitem",
     "produced_display": "Goliath",
     "craft_time": "0d 0h 13m 0s",
     "materials": [
@@ -37572,7 +38155,7 @@
   "bp_craft_radr_wlop_s03_lephari": {
     "category": "vehiclegear/radar",
     "produced_item": "radr_wlop_s03_lephari",
-    "produced_display": "RADR WLOP S03 Lephari",
+    "produced_display": "Lephari",
     "craft_time": "0d 0h 13m 0s",
     "materials": [
       {
@@ -39255,8 +39838,8 @@
   },
   "bp_craft_shld_rsi_s04_polaris_scitem": {
     "category": "vehiclegear/shield",
-    "produced_item": "shld_orig_s04_890j_scitem",
-    "produced_display": "Glacis",
+    "produced_item": "shld_rsi_s04_polaris_scitem",
+    "produced_display": "Deterrent",
     "craft_time": "0d 0h 1m 30s",
     "materials": [
       {
@@ -41805,6 +42388,35 @@
       }
     ]
   },
+  "bp_craft_behr_lasercannon_s1_mr02": {
+    "category": "vehiclegear/weapons/laser/cannon",
+    "produced_item": "behr_lasercannon_s1_mr02",
+    "produced_display": "M3A Cannon Raider Camo",
+    "craft_time": "0d 0h 9m 0s",
+    "materials": [
+      {
+        "name": "agricium",
+        "display": "Agricium",
+        "quantity": "0.36",
+        "unit": "SCU",
+        "guid": "dc6fbcbb-5990-4ed5-82ee-93152dab7845"
+      },
+      {
+        "name": "harvestable_mineral_1h_hadanite",
+        "display": "Hadanite",
+        "quantity": "7",
+        "unit": "unit",
+        "guid": "125dd723-95ad-488d-830f-62c954445ca1"
+      },
+      {
+        "name": "harvestable_mineral_1h_dolivine",
+        "display": "Dolivine",
+        "quantity": "7",
+        "unit": "unit",
+        "guid": "20094ded-ad04-46a3-b734-9e37aa3154b3"
+      }
+    ]
+  },
   "bp_craft_behr_lasercannon_s2": {
     "category": "vehiclegear/weapons/laser/cannon",
     "produced_item": "behr_lasercannon_s2",
@@ -41834,10 +42446,68 @@
       }
     ]
   },
+  "bp_craft_behr_lasercannon_s2_mr02": {
+    "category": "vehiclegear/weapons/laser/cannon",
+    "produced_item": "behr_lasercannon_s2_mr02",
+    "produced_display": "M4A Cannon Raider Camo",
+    "craft_time": "0d 0h 16m 0s",
+    "materials": [
+      {
+        "name": "agricium",
+        "display": "Agricium",
+        "quantity": "0.64",
+        "unit": "SCU",
+        "guid": "dc6fbcbb-5990-4ed5-82ee-93152dab7845"
+      },
+      {
+        "name": "harvestable_mineral_1h_hadanite",
+        "display": "Hadanite",
+        "quantity": "13",
+        "unit": "unit",
+        "guid": "125dd723-95ad-488d-830f-62c954445ca1"
+      },
+      {
+        "name": "harvestable_mineral_1h_dolivine",
+        "display": "Dolivine",
+        "quantity": "13",
+        "unit": "unit",
+        "guid": "20094ded-ad04-46a3-b734-9e37aa3154b3"
+      }
+    ]
+  },
   "bp_craft_behr_lasercannon_s3": {
     "category": "vehiclegear/weapons/laser/cannon",
     "produced_item": "behr_lasercannon_s3",
     "produced_display": "M5A Cannon",
+    "craft_time": "0d 0h 28m 0s",
+    "materials": [
+      {
+        "name": "agricium",
+        "display": "Agricium",
+        "quantity": "1.16",
+        "unit": "SCU",
+        "guid": "dc6fbcbb-5990-4ed5-82ee-93152dab7845"
+      },
+      {
+        "name": "harvestable_mineral_1h_hadanite",
+        "display": "Hadanite",
+        "quantity": "23",
+        "unit": "unit",
+        "guid": "125dd723-95ad-488d-830f-62c954445ca1"
+      },
+      {
+        "name": "harvestable_mineral_1h_dolivine",
+        "display": "Dolivine",
+        "quantity": "23",
+        "unit": "unit",
+        "guid": "20094ded-ad04-46a3-b734-9e37aa3154b3"
+      }
+    ]
+  },
+  "bp_craft_behr_lasercannon_s3_mr02": {
+    "category": "vehiclegear/weapons/laser/cannon",
+    "produced_item": "behr_lasercannon_s3_mr02",
+    "produced_display": "M5A Cannon Raider Camo",
     "craft_time": "0d 0h 28m 0s",
     "materials": [
       {

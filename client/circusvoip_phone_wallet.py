@@ -27,6 +27,11 @@ Contrat attendu de `services.gamelog` (côté overlay/client.py) :
 Optionnel : .current_path() -> str  (chemin du Game.log actif). Si absent,
 on retombe sur find_gamelog() pour le rattrapage one-shot de la session.
 
+[0.5] Tablette (TABLETTE = True, option B choisie le 04/12) : tableau de
+bord sur toute la largeur, onglets Resume (tuiles, flux, solde cumule,
+classements) et Historique (la liste du telephone, deplacee). Cf. le bloc
+« Version tablette » plus bas. Telephone : inchange.
+
 Le bloc __main__ est un HARNAIS DE TEST VISUEL supprimable : il monte la
 WalletApp dans un châssis CircusPhone (services.gamelog=None -> repli tail
 autonome) pour l'œilleter avant intégration.
@@ -43,10 +48,11 @@ import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer
+from PySide6.QtCore import Qt, QThread, Signal, QTimer, QPointF, QRectF
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
-    QScrollArea, QFileDialog, QFrame, QMenu,
+    QScrollArea, QFileDialog, QFrame, QMenu, QStackedWidget,
 )
 
 from circusvoip_phone_apps import PhoneApp, PhoneServices
@@ -758,6 +764,63 @@ class LogBackupsScanThread(QThread):
 # ======================================================================
 #  Une ligne de l'historique (carte transfert) — reprise a l'identique.
 # ======================================================================
+# ======================================================================
+#  [0.5] Categories d'achat (04/12) : le vaisseau a part (gros montants),
+#  le reste des achats boutique detaille. Deduites du magasin et du nom
+#  d'objet du Game.log, par mots-cles : un achat non reconnu tombe dans
+#  « Achats non classes », jamais dans une fausse case. Servent a la liste (titre de la
+#  carte) et au tableau de bord (« Ou part l'argent »).
+# ======================================================================
+CATEGORIES_ACHAT = {
+    # cle: (titre de la carte, libelle du classement)
+    "vaisseau":  ("Achat de vaisseau", "Vaisseaux et véhicules"),
+    "arme":      ("Achat d'arme", "Armes et munitions"),
+    "armure":    ("Achat d'armure", "Armures et tenues"),
+    "soin":      ("Achat de soin", "Soins"),
+    "composant": ("Achat de composant", "Composants"),
+    "autre":     ("Achat", "Achats non classés"),
+}
+_MAGASINS_VAISSEAUX = ("dealership", "showroom", "ship shop", "shipshop", "new deal",
+                       "astro armada", "teach", "vehicle")
+_MOTS_SOIN = ("consumable", "medpen", "medgun", "medical", "crlf", "food", "drink",
+              "oxypen", "bandage", "hemozal", "adrenaline", "detox", "stim", "burger",
+              "water", "pill")
+_MOTS_ARME = ("rifle", "pistol", "smg", "shotgun", "sniper", "lmg", "mag", "magazine",
+              "grenade", "ammo", "launcher", "knife", "railgun", "battery")
+_MOTS_ARMURE = ("armor", "armour", "helmet", "undersuit", "suit", "backpack", "core",
+                "arms", "legs", "boots", "gloves", "jacket", "pants", "shirt", "hat",
+                "hood", "mask", "vest", "clothing")
+_MOTS_COMPOSANT = ("module", "mining", "laser", "cooler", "cool", "powerplant", "powr",
+                   "shield", "shld", "quantum", "qdrv", "radar", "radr", "turret",
+                   "missile", "misl", "torpedo", "salvage", "tractor", "cannon",
+                   "repeater", "scattergun", "thruster", "component")
+
+
+def categorie_achat(op) -> str:
+    """Cle de CATEGORIES_ACHAT d'un achat boutique (pas le cargo)."""
+    item = (op.get("item") or "").strip()
+    shop = (op.get("shop") or "").lower()
+    mots = set(item.lower().replace("-", " ").split())
+    mots |= {m[:-1] for m in mots if len(m) > 3 and m.endswith("s")}   # pluriels
+    if any(m in shop for m in _MAGASINS_VAISSEAUX):
+        return "vaisseau"
+    premier = item.split(" ", 1)[0] if item else ""
+    if (premier.isupper() and premier in _BRAND_PREFIXES
+            and (op.get("amount") or 0) >= 50000):
+        return "vaisseau"          # « DRAK Buccaneer » : constructeur + modele
+    for cle, liste in (("soin", _MOTS_SOIN), ("arme", _MOTS_ARME),
+                       ("armure", _MOTS_ARMURE), ("composant", _MOTS_COMPOSANT)):
+        if mots & set(liste):
+            return cle
+    if "weapon" in shop:
+        return "arme"
+    if "armor" in shop or "armour" in shop or "clothing" in shop:
+        return "armure"
+    if "pharmacy" in shop or "medical" in shop or "clinic" in shop:
+        return "soin"
+    return "autre"
+
+
 class TransferRow(QFrame):
     def __init__(self, entry: dict, parent=None):
         super().__init__(parent)
@@ -769,7 +832,13 @@ class TransferRow(QFrame):
         sign = "\u2212" if sent else "+"     # − / +
 
         if kind == "purchase":
-            title = f"Achat  ·  ×{entry.get('qty', 1)}"
+            # [0.5] Titre selon la categorie (vaisseau, arme...) ; le
+            # cargo et l'inconnu gardent « Achat ».
+            if entry.get("item") == "Marchandise (cargo)" or entry.get("no_price"):
+                titre_achat = "Achat"
+            else:
+                titre_achat = CATEGORIES_ACHAT[categorie_achat(entry)][0]
+            title = f"{titre_achat}  ·  ×{entry.get('qty', 1)}"
             sub1 = entry.get("shop", "") or "Boutique"
             sub2 = entry.get("item", "")
             amount = entry.get("amount", 0)
@@ -799,7 +868,7 @@ class TransferRow(QFrame):
 
         self.setStyleSheet(
             "QFrame#TransferRow { background: transparent; "
-            "border-bottom: 1px solid #eceef0; }"
+            f"border-bottom: 1px solid {_W_LIGNE}; }}"
         )
         h = QHBoxLayout(self)
         h.setContentsMargins(14, 10, 14, 10)
@@ -856,11 +925,11 @@ class TransferRow(QFrame):
         """Surbrillance breve a l'arrivee (puis retour transparent)."""
         self.setStyleSheet(
             "QFrame#TransferRow { background:" + ROW_FLASH_BG + "; "
-            "border-bottom:1px solid #eceef0; }"
+            f"border-bottom:1px solid {_W_LIGNE}; }}"
         )
         QTimer.singleShot(1500, lambda: self.setStyleSheet(
             "QFrame#TransferRow { background: transparent; "
-            "border-bottom:1px solid #eceef0; }"
+            f"border-bottom:1px solid {_W_LIGNE}; }}"
         ))
 
 
@@ -917,6 +986,825 @@ def _op_key(op: dict) -> tuple:
 # ======================================================================
 #  WalletApp : l'application Portefeuille au contrat PhoneApp.
 # ======================================================================
+# ======================================================================
+#  [0.5] Version tablette : tableau de bord (option B choisie le 04/12)
+#
+#  Onglet Resume : cinq tuiles (recu, depense, solde, marge cargo, taxes),
+#  « Flux » (colonnes : recu au-dessus de zero, depense en dessous) et
+#  « Solde cumule » (courbe), puis trois classements (ou part l'argent,
+#  d'ou il vient, contacts). Onglet Historique : la liste du telephone.
+#  Tout se calcule a partir des operations deja enregistrees et suit le
+#  filtre de periode. Les dates sont celles du Game.log, comme la liste.
+#  Graphiques peints au QPainter : nets a tout agrandissement.
+# ======================================================================
+TAB_ENCRE = "#1a1a1a"
+TAB_SECOND = "#5f656c"      # texte secondaire, lisible sur blanc
+TAB_LIGNE = "#eceef0"
+TAB_ZERO = "#c9cdd2"
+TAB_CARTE = "#f6f7f9"
+TAB_PISTE = "#e6e8eb"
+TAB_SURVOL = "#eef3fe"
+TAB_BARRE_RECU = "#116329"  # vert fonce / rouge : paire verifiee lisible
+TAB_BARRE_DEP = "#f85149"   # par les daltoniens (le vert de l'app ne l'est pas)
+TAB_TXT_RECU = "#1a7f37"
+TAB_TXT_DEP = "#cf222e"
+TAB_COURBE = PHONE_ACCENT
+# [0.5 04/12] Couleurs qui etaient ecrites en dur.
+_W_LIGNE = "#eceef0"            # separateurs, bas des lignes
+_W_SEGMENT = "#f1f3f5"          # fond des filtres de periode, bouton ⋯
+_W_SEC = "#5a6068"              # filtre non choisi, ⋯
+_W_SURVOL_BTN = "#e2e6ea"       # ⋯ survole
+_W_ONGLET = "#4a5056"           # onglet non choisi (tablette)
+_W_ASCENSEUR = "#d4d8dc"
+_W_INFOBULLE = "#ffffff"        # info-bulle peinte des graphiques
+_W_INFOBULLE_BORD = "#d0d4d9"
+_W_POUCE = "#b8bdc3"            # ascenseur fin des classements
+_W_ANNEAU = "#ffffff"           # anneau du point de la courbe
+
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) : ces globales
+# prennent la palette du mode choisi ; l'app est reconstruite a sa
+# prochaine ouverture. Clair = les valeurs ci-dessus, inchangees.
+# Graphiques en sombre : vert #3fb950 / rouge #c93c37, paire verifiee
+# lisible par les daltoniens sur fond #161b22 (deutan dE 12, contraste
+# >= 3:1) ; le rouge clair de l'app (#f85149) ne se distingue pas du vert
+# en sombre pour un deuteranope (dE 2).
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _palette_theme(globals(), {
+        "PHONE_SCREEN_BG": PHONE_SCREEN_BG, "PHONE_NAME_DARK": PHONE_NAME_DARK,
+        "PHONE_NAME_GREY": PHONE_NAME_GREY, "PHONE_ACCENT": PHONE_ACCENT,
+        "COLOR_SENT": COLOR_SENT, "COLOR_RECV": COLOR_RECV,
+        "ROW_FLASH_BG": ROW_FLASH_BG,
+        "TAB_ENCRE": TAB_ENCRE, "TAB_SECOND": TAB_SECOND, "TAB_LIGNE": TAB_LIGNE,
+        "TAB_ZERO": TAB_ZERO, "TAB_CARTE": TAB_CARTE, "TAB_PISTE": TAB_PISTE,
+        "TAB_SURVOL": TAB_SURVOL, "TAB_BARRE_RECU": TAB_BARRE_RECU,
+        "TAB_BARRE_DEP": TAB_BARRE_DEP, "TAB_TXT_RECU": TAB_TXT_RECU,
+        "TAB_TXT_DEP": TAB_TXT_DEP, "TAB_COURBE": TAB_COURBE,
+        "_W_LIGNE": _W_LIGNE, "_W_SEGMENT": _W_SEGMENT, "_W_SEC": _W_SEC,
+        "_W_SURVOL_BTN": _W_SURVOL_BTN, "_W_ONGLET": _W_ONGLET,
+        "_W_ASCENSEUR": _W_ASCENSEUR, "_W_INFOBULLE": _W_INFOBULLE,
+        "_W_INFOBULLE_BORD": _W_INFOBULLE_BORD, "_W_POUCE": _W_POUCE,
+        "_W_ANNEAU": _W_ANNEAU,
+    }, {
+        "PHONE_SCREEN_BG": "#0d1117", "PHONE_NAME_DARK": "#e6edf3",
+        "PHONE_NAME_GREY": "#9aa0a6", "PHONE_ACCENT": "#3b7cf0",
+        "COLOR_SENT": "#f85149", "COLOR_RECV": "#3fb950",
+        "ROW_FLASH_BG": "#3a3218",
+        "TAB_ENCRE": "#e6edf3", "TAB_SECOND": "#9aa0a6", "TAB_LIGNE": "#30363d",
+        "TAB_ZERO": "#484f58", "TAB_CARTE": "#161b22", "TAB_PISTE": "#30363d",
+        "TAB_SURVOL": "#1b2a44", "TAB_BARRE_RECU": "#3fb950",
+        "TAB_BARRE_DEP": "#c93c37", "TAB_TXT_RECU": "#3fb950",
+        "TAB_TXT_DEP": "#f85149", "TAB_COURBE": "#3b7cf0",
+        "_W_LIGNE": "#30363d", "_W_SEGMENT": "#21262d", "_W_SEC": "#9aa0a6",
+        "_W_SURVOL_BTN": "#30363d", "_W_ONGLET": "#9aa0a6",
+        "_W_ASCENSEUR": "#3d444d", "_W_INFOBULLE": "#161b22",
+        "_W_INFOBULLE_BORD": "#30363d", "_W_POUCE": "#484f58",
+        "_W_ANNEAU": "#161b22",
+    })
+CARGO_ITEM = "Marchandise (cargo)"
+_JOURS_FR = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
+_MOIS_FR = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
+            "sept.", "oct.", "nov.", "déc.")
+_PERIODE_TXT = {"24h": "sur 24 h", "7j": "sur 7 jours", "30j": "sur 30 jours",
+                "all": "depuis le début"}
+_UNITE_TXT = {"heure": "Flux par heure", "jour": "Flux par jour",
+              "semaine": "Flux par semaine", "mois": "Flux par mois"}
+
+
+def _signe(n) -> str:
+    n = int(n)
+    return ("+" if n >= 0 else "−") + _fmt_amount(abs(n))
+
+
+def _dt_op(op):
+    """Timestamp ISO d'une op -> datetime UTC, ou None (cf. WalletApp._op_dt)."""
+    ts = (op.get("ts") or "").strip()
+    if not ts:
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _flux_op(op) -> tuple:
+    """(recu, depense, categorie) d'une op, avec les regles de
+    WalletApp._recompute_totals (envoi = montant + taxe ; achat sans prix
+    connu ignore)."""
+    kind, sens, amt = op.get("kind"), op.get("direction"), op.get("amount")
+    if kind == "transfer":
+        if sens == "sent":
+            return 0, (amt or 0) + (op.get("fee", 0) or 0), "Transferts envoyés"
+        return (amt or 0), 0, "Transferts reçus"
+    if kind == "sale":
+        cat = "Cargo vendu" if op.get("item") == CARGO_ITEM else "Ventes boutique"
+        return (amt or 0), 0, cat
+    if kind == "purchase":
+        if amt is None:
+            return 0, 0, None
+        if op.get("item") == CARGO_ITEM:
+            return 0, amt, "Cargo acheté"
+        return 0, amt, CATEGORIES_ACHAT[categorie_achat(op)][1]
+    if kind == "rental":
+        return 0, (amt or 0), "Locations"
+    return 0, 0, None
+
+
+def _plancher(dt, unite):
+    dt = dt.replace(minute=0, second=0, microsecond=0)
+    if unite == "heure":
+        return dt
+    dt = dt.replace(hour=0)
+    if unite == "semaine":
+        return dt - datetime.timedelta(days=dt.weekday())
+    if unite == "mois":
+        return dt.replace(day=1)
+    return dt
+
+
+def _suivant(dt, unite):
+    if unite == "heure":
+        return dt + datetime.timedelta(hours=1)
+    if unite == "jour":
+        return dt + datetime.timedelta(days=1)
+    if unite == "semaine":
+        return dt + datetime.timedelta(days=7)
+    return dt.replace(year=dt.year + (dt.month == 12), month=dt.month % 12 + 1)
+
+
+def _etiquettes(dt, unite, nb):
+    """(court, long) d'un seau."""
+    if unite == "heure":
+        return f"{dt.hour}h", f"{dt.day:02d}/{dt.month:02d}  {dt.hour}h – {dt.hour + 1}h"
+    if unite == "jour":
+        j = _JOURS_FR[dt.weekday()]
+        court = f"{j} {dt.day}" if nb <= 8 else str(dt.day)
+        return court, f"{j} {dt.day} {_MOIS_FR[dt.month - 1]}"
+    if unite == "semaine":
+        return (f"{dt.day:02d}/{dt.month:02d}",
+                f"Semaine du {dt.day} {_MOIS_FR[dt.month - 1]}")
+    return _MOIS_FR[dt.month - 1], f"{_MOIS_FR[dt.month - 1]} {dt.year}"
+
+
+def stats_portefeuille(ops, period, start, now) -> dict:
+    """Tout ce que montre le tableau de bord, pour la periode [start, now]
+    (start None = Tout). Pur, sans Qt : testable a part."""
+    recu = dep = n_recu = n_dep = taxes = 0
+    cats_dep, cats_rec, contacts = {}, {}, {}
+    datees = []
+    for op in ops:
+        dt = _dt_op(op)
+        if start is not None and (dt is None or dt < start):
+            continue
+        r, d, cat = _flux_op(op)
+        if r:
+            recu += r
+            n_recu += 1
+            cats_rec[cat] = cats_rec.get(cat, 0) + r
+        if d:
+            dep += d
+            n_dep += 1
+            cats_dep[cat] = cats_dep.get(cat, 0) + d
+        if op.get("kind") == "transfer":
+            if op.get("direction") == "sent":
+                taxes += op.get("fee", 0) or 0
+            elif op.get("peer") and r:
+                p = op.get("peer")
+                contacts[p] = contacts.get(p, 0) + r
+        if dt is not None and (r or d):
+            datees.append((dt, r, d))
+
+    debut = start
+    if debut is None:
+        debut = min((dt for dt, _, _ in datees), default=now)
+    duree = now - debut
+    if period == "24h":
+        unite = "heure"
+    elif period in ("7j", "30j"):
+        unite = "jour"
+    elif duree <= datetime.timedelta(days=2):
+        unite = "heure"
+    elif duree <= datetime.timedelta(days=45):
+        unite = "jour"
+    elif duree <= datetime.timedelta(weeks=52):
+        unite = "semaine"
+    else:
+        unite = "mois"
+    bornes = []
+    t = _plancher(debut, unite)
+    while t <= now and len(bornes) < 400:
+        bornes.append(t)
+        t = _suivant(t, unite)
+    if not bornes:
+        bornes = [_plancher(now, unite)]
+    nb = len(bornes)
+    seaux = []
+    for b in bornes:
+        court, long_ = _etiquettes(b, unite, nb)
+        seaux.append({"debut": b, "court": court, "long": long_, "recu": 0, "dep": 0})
+    for dt, r, d in datees:
+        i = 0
+        while i + 1 < nb and dt >= bornes[i + 1]:
+            i += 1
+        seaux[i]["recu"] += r
+        seaux[i]["dep"] += d
+    cumul = 0
+    for s in seaux:
+        cumul += s["recu"] - s["dep"]
+        s["cumul"] = cumul
+
+    def classe(dic):
+        return sorted(((k, v) for k, v in dic.items() if v), key=lambda kv: -kv[1])
+
+    return {
+        "recu": recu, "dep": dep, "net": recu - dep, "n_recu": n_recu,
+        "n_dep": n_dep, "taxes": taxes,
+        "marge": cats_rec.get("Cargo vendu", 0) - cats_dep.get("Cargo acheté", 0),
+        "unite": unite, "seaux": seaux,
+        "depenses": classe(cats_dep), "revenus": classe(cats_rec),
+        "contacts": classe(contacts)[:4],
+    }
+
+
+def _police(pt, gras=False):
+    f = QFont()
+    f.setPointSizeF(pt)
+    if gras:
+        f.setWeight(QFont.DemiBold)
+    return f
+
+
+def _pas_rond(vmax, n=3):
+    """Pas « rond » (1, 2, 2,5, 5 x 10^k) pour environ n graduations."""
+    if vmax <= 0:
+        return 1
+    brut = vmax / n
+    p = 10 ** math.floor(math.log10(brut))
+    for m in (1, 2, 2.5, 5, 10):
+        if brut <= m * p:
+            return m * p
+    return 10 * p
+
+
+def _bulle(p, x, y, lignes, zone):
+    """Info-bulle peinte (une QToolTip ne suit pas l'agrandissement de la
+    tablette). lignes : [(texte, couleur, gras)]."""
+    polices = [_police(7.5, g) for _, _, g in lignes]
+    larg = max(QFontMetricsF(f).horizontalAdvance(t) for (t, _, _), f in zip(lignes, polices))
+    haut_l = [QFontMetricsF(f).height() for f in polices]
+    w, h = larg + 16, sum(haut_l) + 10
+    bx = x + 12 if x + 12 + w <= zone.right() else x - 12 - w
+    bx = max(zone.left(), bx)
+    by = min(max(zone.top(), y), zone.bottom() - h)
+    p.setPen(QPen(QColor(_W_INFOBULLE_BORD), 1))
+    p.setBrush(QColor(_W_INFOBULLE))
+    p.drawRoundedRect(QRectF(bx, by, w, h), 6, 6)
+    yy = by + 5
+    for (t, c, _), f, hl in zip(lignes, polices, haut_l):
+        p.setFont(f)
+        p.setPen(QColor(c))
+        p.drawText(QPointF(bx + 8, yy + QFontMetricsF(f).ascent()), t)
+        yy += hl
+
+
+def _colonne(x, y0, w, h, vers_haut):
+    """Colonne ancree a la ligne zero, bout libre arrondi (4 px)."""
+    path = QPainterPath()
+    if h <= 0:
+        return path
+    r = min(4.0, h / 2, w / 2)
+    if vers_haut:
+        y1 = y0 - h
+        path.moveTo(x, y0)
+        path.lineTo(x, y1 + r)
+        path.quadTo(x, y1, x + r, y1)
+        path.lineTo(x + w - r, y1)
+        path.quadTo(x + w, y1, x + w, y1 + r)
+        path.lineTo(x + w, y0)
+    else:
+        y1 = y0 + h
+        path.moveTo(x, y0)
+        path.lineTo(x, y1 - r)
+        path.quadTo(x, y1, x + r, y1)
+        path.lineTo(x + w - r, y1)
+        path.quadTo(x + w, y1, x + w, y1 - r)
+        path.lineTo(x + w, y0)
+    path.closeSubpath()
+    return path
+
+
+class _GraphSeaux(QWidget):
+    """Base des deux graphiques : seaux, survol, axe des x."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMouseTracking(True)
+        self.setMinimumHeight(110)
+        self._seaux = []
+        self._survol = None
+
+    def set_seaux(self, seaux):
+        self._seaux = list(seaux)
+        self._survol = None
+        self.update()
+
+    def leaveEvent(self, ev):
+        self._survol = None
+        self.update()
+
+    def _cadre(self, fm, larg_axe):
+        haut = fm.height() + 4
+        bas = fm.height() + 6
+        return QRectF(larg_axe + 6, haut, max(10.0, self.width() - larg_axe - 10),
+                      max(10.0, self.height() - haut - bas))
+
+    def mouseMoveEvent(self, ev):
+        if not self._seaux or getattr(self, "_zone", None) is None:
+            return
+        z = self._zone
+        x = ev.position().x() if hasattr(ev, "position") else ev.x()
+        i = int((x - z.left()) / (z.width() / len(self._seaux)))
+        i = i if 0 <= i < len(self._seaux) else None
+        if i != self._survol:
+            self._survol = i
+            self.update()
+
+    def _axe_x(self, p, z, fm):
+        n = len(self._seaux)
+        slot = z.width() / n
+        larg = max(fm.horizontalAdvance(s["court"]) for s in self._seaux)
+        pas = max(1, math.ceil((larg + 8) / slot))
+        p.setFont(_police(7))
+        for i, s in enumerate(self._seaux):
+            if i % pas and i != self._survol:
+                continue
+            cx = z.left() + slot * (i + 0.5)
+            p.setPen(QColor(TAB_ENCRE if i == self._survol else TAB_SECOND))
+            t = s["court"]
+            p.drawText(QPointF(cx - fm.horizontalAdvance(t) / 2,
+                               z.bottom() + 4 + fm.ascent()), t)
+
+
+class _GraphFlux(_GraphSeaux):
+    """Recu au-dessus de zero (vert fonce), depense en dessous (rouge)."""
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        fm = QFontMetricsF(_police(7))
+        p.setFont(_police(7))
+        s_ = self._seaux
+        r_max = max((s["recu"] for s in s_), default=0)
+        d_max = max((s["dep"] for s in s_), default=0)
+        if not s_ or (r_max == 0 and d_max == 0):
+            self._zone = None
+            p.setPen(QColor(TAB_SECOND))
+            p.drawText(self.rect(), Qt.AlignCenter, "Aucun mouvement sur la période")
+            p.end()
+            return
+        pas = _pas_rond(r_max + d_max, 4)
+        haut_v = math.ceil(r_max / pas) * pas
+        bas_v = math.ceil(d_max / pas) * pas
+        grads = [k * pas for k in range(-int(round(bas_v / pas)), int(round(haut_v / pas)) + 1)]
+        libelles = {v: ("0" if v == 0 else ("−" if v < 0 else "") + _abbrev_k(abs(int(v))))
+                    for v in grads}
+        larg_axe = max(fm.horizontalAdvance(t) for t in libelles.values())
+        z = self._cadre(fm, larg_axe)
+        self._zone = z
+        ech = z.height() / max(1, haut_v + bas_v)
+        y0 = z.top() + haut_v * ech
+        for v in grads:
+            y = y0 - v * ech
+            p.setPen(QPen(QColor(TAB_ZERO if v == 0 else TAB_LIGNE), 1))
+            p.drawLine(QPointF(z.left(), y), QPointF(z.right(), y))
+            p.setPen(QColor(TAB_SECOND))
+            t = libelles[v]
+            p.drawText(QPointF(z.left() - 6 - fm.horizontalAdvance(t), y + fm.ascent() / 2 - 1), t)
+        n = len(s_)
+        slot = z.width() / n
+        bw = max(2.0, min(slot * 0.55, 16.0))
+        if self._survol is not None:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(TAB_SURVOL))
+            p.drawRoundedRect(QRectF(z.left() + slot * self._survol + 1, z.top() - 2,
+                                     slot - 2, z.height() + 4), 4, 4)
+        p.setPen(Qt.NoPen)
+        for i, s in enumerate(s_):
+            x = z.left() + slot * (i + 0.5) - bw / 2
+            if s["recu"]:
+                p.setBrush(QColor(TAB_BARRE_RECU))
+                p.drawPath(_colonne(x, y0 - 1, bw, s["recu"] * ech, True))
+            if s["dep"]:
+                p.setBrush(QColor(TAB_BARRE_DEP))
+                p.drawPath(_colonne(x, y0 + 1, bw, s["dep"] * ech, False))
+        # Etiquettes directes : seulement les deux extremes.
+        p.setFont(_police(7, True))
+        p.setPen(QColor(TAB_ENCRE))
+        if r_max:
+            i = max(range(n), key=lambda k: s_[k]["recu"])
+            t = "+" + _abbrev_k(r_max)
+            cx = z.left() + slot * (i + 0.5)
+            p.drawText(QPointF(cx - fm.horizontalAdvance(t) / 2, y0 - r_max * ech - 4), t)
+        if d_max:
+            i = max(range(n), key=lambda k: s_[k]["dep"])
+            t = "−" + _abbrev_k(d_max)
+            cx = z.left() + slot * (i + 0.5)
+            p.drawText(QPointF(cx - fm.horizontalAdvance(t) / 2,
+                               y0 + d_max * ech + 3 + fm.ascent()), t)
+        self._axe_x(p, z, fm)
+        if self._survol is not None:
+            s = s_[self._survol]
+            _bulle(p, z.left() + slot * (self._survol + 0.5), z.top(), [
+                (s["long"], TAB_ENCRE, True),
+                ("Reçu  " + _signe(s["recu"]), TAB_TXT_RECU, False),
+                ("Dépensé  −" + _fmt_amount(s["dep"]), TAB_TXT_DEP, False),
+                ("Net  " + _signe(s["recu"] - s["dep"]), TAB_ENCRE, False),
+            ], QRectF(self.rect()))
+        p.end()
+
+
+class _GraphCumul(_GraphSeaux):
+    """Solde cumule depuis le debut de la periode (pas le solde du jeu)."""
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        fm = QFontMetricsF(_police(7))
+        p.setFont(_police(7))
+        s_ = self._seaux
+        if not s_ or all(s["recu"] == 0 and s["dep"] == 0 for s in s_):
+            self._zone = None
+            p.setPen(QColor(TAB_SECOND))
+            p.drawText(self.rect(), Qt.AlignCenter, "Aucun mouvement sur la période")
+            p.end()
+            return
+        vals = [s["cumul"] for s in s_]
+        vmin, vmax = min(0, min(vals)), max(0, max(vals))
+        pas = _pas_rond(vmax - vmin, 3)
+        bas_v = math.ceil(-vmin / pas) * pas
+        haut_v = math.ceil(vmax / pas) * pas
+        grads = [k * pas for k in range(-int(round(bas_v / pas)), int(round(haut_v / pas)) + 1)]
+        libelles = {v: ("0" if v == 0 else ("−" if v < 0 else "") + _abbrev_k(abs(int(v))))
+                    for v in grads}
+        larg_axe = max(fm.horizontalAdvance(t) for t in libelles.values())
+        z = self._cadre(fm, larg_axe)
+        self._zone = z
+        ech = z.height() / max(1, haut_v + bas_v)
+        y0 = z.top() + haut_v * ech
+        for v in grads:
+            y = y0 - v * ech
+            p.setPen(QPen(QColor(TAB_ZERO if v == 0 else TAB_LIGNE), 1))
+            p.drawLine(QPointF(z.left(), y), QPointF(z.right(), y))
+            p.setPen(QColor(TAB_SECOND))
+            t = libelles[v]
+            p.drawText(QPointF(z.left() - 6 - fm.horizontalAdvance(t), y + fm.ascent() / 2 - 1), t)
+        n = len(s_)
+        slot = z.width() / n
+        pts = [QPointF(z.left() + slot * (i + 0.5), y0 - v * ech) for i, v in enumerate(vals)]
+        aire = QPainterPath(QPointF(pts[0].x(), y0))
+        for q in pts:
+            aire.lineTo(q)
+        aire.lineTo(QPointF(pts[-1].x(), y0))
+        aire.closeSubpath()
+        fond = QColor(TAB_COURBE)
+        fond.setAlpha(26)
+        p.setPen(Qt.NoPen)
+        p.setBrush(fond)
+        p.drawPath(aire)
+        ligne = QPainterPath(pts[0])
+        for q in pts[1:]:
+            ligne.lineTo(q)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(TAB_COURBE), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(ligne)
+        if self._survol is not None:
+            q = pts[self._survol]
+            p.setPen(QPen(QColor(TAB_ZERO), 1))
+            p.drawLine(QPointF(q.x(), z.top()), QPointF(q.x(), z.bottom()))
+        fin = pts[self._survol] if self._survol is not None else pts[-1]
+        p.setPen(QPen(QColor(_W_ANNEAU), 2))
+        p.setBrush(QColor(TAB_COURBE))
+        p.drawEllipse(fin, 4, 4)
+        if self._survol is None:
+            p.setFont(_police(7, True))
+            p.setPen(QColor(TAB_ENCRE))
+            t = _signe(vals[-1])
+            p.drawText(QPointF(min(fin.x() - fm.horizontalAdvance(t) / 2,
+                                   z.right() - fm.horizontalAdvance(t)), fin.y() - 8), t)
+        self._axe_x(p, z, fm)
+        if self._survol is not None:
+            s = s_[self._survol]
+            _bulle(p, fin.x(), z.top(), [
+                (s["long"], TAB_ENCRE, True),
+                ("Cumul  " + _signe(s["cumul"]), TAB_ENCRE, False),
+                ("Net  " + _signe(s["recu"] - s["dep"]), TAB_SECOND, False),
+            ], QRectF(self.rect()))
+        p.end()
+
+
+class _Classement(QWidget):
+    """Carte « classement » : nom, montant, part, barre (une seule teinte)."""
+
+    def __init__(self, titre, couleur, vide, parent=None):
+        super().__init__(parent)
+        self._titre, self._couleur, self._vide = titre, couleur, vide
+        self._lignes, self._total = [], 0
+        self._defil, self._defil_max, self._pas_defil = 0.0, 0.0, 20.0   # [0.5]
+        self.setMinimumHeight(90)
+
+    def set_lignes(self, lignes, total):
+        self._lignes, self._total = list(lignes), total
+        self.update()
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(TAB_CARTE))
+        p.drawRoundedRect(QRectF(self.rect()), 10, 10)
+        g, d = 12.0, self.width() - 12.0
+        ft, fl = _police(8.5, True), _police(8)
+        fmt, fml = QFontMetricsF(ft), QFontMetricsF(fl)
+        p.setFont(ft)
+        p.setPen(QColor(TAB_ENCRE))
+        y = 10 + fmt.ascent()
+        p.drawText(QPointF(g, y), self._titre)
+        y += fmt.descent() + 9
+        if not self._lignes:
+            p.setFont(fl)
+            p.setPen(QColor(TAB_SECOND))
+            p.drawText(QPointF(g, y + fml.ascent()), self._vide)
+            p.end()
+            return
+        # [0.5] Deux mises en page : nom et montant sur une ligne, barre
+        # dessous (aeree) ; si toutes les lignes n'y tiennent pas, une
+        # ligne par poste, barre entre le nom et le montant (serree, barres
+        # alignees). Au-dela encore, la liste defile a la molette (Kainan,
+        # 04/12) : chaque poste garde sa ligne, rien n'est regroupe.
+        fv = _police(8, True)
+        fmv = QFontMetricsF(fv)
+        haut_zone = y
+        dispo = self.height() - 6 - y
+        h_aere = fml.height() + 4 + 6 + 8
+        h_serre = fml.height() + 7
+        lignes = list(self._lignes)
+        serre = len(lignes) * h_aere - 8 > dispo
+        haut_ligne = h_serre if serre else h_aere
+        contenu = len(lignes) * haut_ligne - (0 if serre else 8)
+        self._defil_max = max(0.0, contenu - dispo)
+        self._pas_defil = haut_ligne
+        self._defil = min(max(0.0, self._defil), self._defil_max)
+        vmax = max(v for _, v in lignes) or 1
+        textes = []
+        for nom, v in lignes:
+            pct = ""
+            if self._total:
+                part = 100 * v / self._total
+                pct = " · <1 %" if 0 < part < 0.5 else f" · {round(part)} %"
+            textes.append((nom, v, _fmt_amount(v), pct))
+        col_val = max(fmv.horizontalAdvance(val) + fml.horizontalAdvance(pct)
+                      for _, _, val, pct in textes)
+        if self._defil_max > 0:
+            d -= 8                     # place de l'ascenseur
+        p.save()
+        p.setClipRect(QRectF(0, haut_zone - 2, self.width(), dispo + 4))
+        y = haut_zone - self._defil
+        for nom, v, val, pct in textes:
+            if y + haut_ligne < haut_zone - 2 or y > haut_zone + dispo:
+                y += haut_ligne
+                continue
+            base = y + fml.ascent()
+            p.setFont(fl)
+            p.setPen(QColor(TAB_SECOND))
+            wp = fml.horizontalAdvance(pct)
+            p.drawText(QPointF(d - wp, base), pct)
+            p.setPen(QColor(TAB_ENCRE))
+            p.setFont(fv)
+            p.drawText(QPointF(d - wp - fmv.horizontalAdvance(val), base), val)
+            p.setFont(fl)
+            if serre:
+                larg_nom = (d - g) * 0.42
+                bx, bw = g + larg_nom + 6, d - col_val - 8 - (g + larg_nom + 6)
+                yb = y + (fml.height() - 6) / 2
+            else:
+                larg_nom = d - g - col_val - 10
+                bx, bw = g, d - g
+                yb = y + fml.height() + 4
+            nom_c = fml.elidedText(nom, Qt.ElideRight, max(20.0, larg_nom))
+            p.drawText(QPointF(g, base), nom_c)
+            if bw > 8:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(TAB_PISTE))
+                p.drawRoundedRect(QRectF(bx, yb, bw, 6), 3, 3)
+                p.setBrush(QColor(self._couleur))
+                p.drawRoundedRect(QRectF(bx, yb, max(6.0, bw * v / vmax), 6), 3, 3)
+            y += haut_ligne
+        p.restore()
+        if self._defil_max > 0:
+            # Ascenseur fin : la liste continue plus bas (ou plus haut).
+            x = self.width() - 8
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(TAB_PISTE))
+            p.drawRoundedRect(QRectF(x, haut_zone, 4, dispo), 2, 2)
+            h_pouce = max(16.0, dispo * dispo / (dispo + self._defil_max))
+            y_pouce = haut_zone + (dispo - h_pouce) * self._defil / self._defil_max
+            p.setBrush(QColor(_W_POUCE))
+            p.drawRoundedRect(QRectF(x, y_pouce, 4, h_pouce), 2, 2)
+        p.end()
+
+    def wheelEvent(self, ev):
+        """[0.5] Molette : fait defiler les postes quand ils ne tiennent
+        pas dans la carte."""
+        if self._defil_max <= 0 or not self._lignes:
+            ev.ignore()
+            return
+        crans = ev.angleDelta().y() / 120.0
+        nouveau = min(max(0.0, self._defil - crans * self._pas_defil), self._defil_max)
+        if nouveau != self._defil:
+            self._defil = nouveau
+            self.update()
+        ev.accept()
+
+
+class _Tuile(QFrame):
+    def __init__(self, titre, parent=None):
+        super().__init__(parent)
+        self.setObjectName("TuileWallet")
+        self.setStyleSheet("QFrame#TuileWallet { background:" + TAB_CARTE
+                           + "; border-radius:10px; }")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 8, 12, 8)
+        v.setSpacing(0)
+        lab = QLabel(titre)
+        lab.setStyleSheet(f"color:{TAB_SECOND}; font-size:7pt; font-weight:bold; "
+                          "background:transparent;")
+        self.valeur = QLabel("0")
+        self.aide = QLabel("")
+        self.aide.setStyleSheet(f"color:{TAB_SECOND}; font-size:7.5pt; "
+                                "background:transparent;")
+        v.addWidget(lab)
+        v.addWidget(self.valeur)
+        v.addWidget(self.aide)
+
+    def set(self, texte, couleur, aide):
+        self.valeur.setText(texte)
+        self.valeur.setStyleSheet(f"color:{couleur}; font-size:15pt; font-weight:bold; "
+                                  "background:transparent;")
+        self.aide.setText(aide)
+
+
+class _VueTablette(QWidget):
+    """Ecran du Portefeuille en tablette : barre du haut, onglets Resume et
+    Historique. La liste de l'Historique est celle du telephone, deplacee
+    ici par WalletApp._appliquer_forme."""
+
+    def __init__(self, app, parent=None):
+        super().__init__(parent)
+        self._app = app
+        self.setStyleSheet("background:transparent;")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 12, 16, 12)
+        v.setSpacing(8)
+
+        haut = QHBoxLayout()
+        haut.setSpacing(14)
+        titre = QLabel("Portefeuille")
+        titre.setStyleSheet(f"color:{TAB_ENCRE}; font-size:14pt; font-weight:bold; "
+                            "background:transparent;")
+        haut.addWidget(titre)
+        self.onglets = []
+        for i, nom in enumerate(("Résumé", "Historique")):
+            b = QPushButton(nom)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=i: self.montrer(k))
+            haut.addWidget(b)
+            self.onglets.append(b)
+        self.lbl_status = QLabel("")
+        haut.addWidget(self.lbl_status)
+        haut.addStretch(1)
+        seg = QWidget()
+        seg.setFixedWidth(250)
+        seg.setStyleSheet(f"background:{_W_SEGMENT}; border-radius:14px;")
+        sh = QHBoxLayout(seg)
+        sh.setContentsMargins(3, 3, 3, 3)
+        sh.setSpacing(2)
+        self.periodes = {}
+        for key, lbl in (("24h", "24h"), ("7j", "7j"), ("30j", "30j"), ("all", "Tout")):
+            b = QPushButton(lbl)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setFixedHeight(24)
+            b.clicked.connect(lambda _=False, k=key: app._set_period(k))
+            sh.addWidget(b, 1)
+            self.periodes[key] = b
+        haut.addWidget(seg)
+        self.btn_menu = QPushButton("⋯")
+        self.btn_menu.setFixedSize(26, 26)
+        self.btn_menu.setCursor(Qt.PointingHandCursor)
+        self.btn_menu.setStyleSheet(
+            f"QPushButton {{ color:{_W_SEC}; background:{_W_SEGMENT}; border:none; "
+            "  border-radius:13px; font-size:13pt; font-weight:700; }"
+            f"QPushButton:hover {{ background:{_W_SURVOL_BTN}; color:{PHONE_NAME_DARK}; }}")
+        self.btn_menu.clicked.connect(lambda: app._open_menu(self.btn_menu))
+        haut.addWidget(self.btn_menu)
+        v.addLayout(haut)
+
+        self.pages = QStackedWidget()
+        resume = QWidget()
+        rv = QVBoxLayout(resume)
+        rv.setContentsMargins(0, 0, 0, 0)
+        rv.setSpacing(8)
+        tuiles = QHBoxLayout()
+        tuiles.setSpacing(8)
+        self.t_recu, self.t_dep, self.t_solde, self.t_marge, self.t_taxes = (
+            _Tuile("REÇU"), _Tuile("DÉPENSÉ"), _Tuile("SOLDE"),
+            _Tuile("MARGE CARGO"), _Tuile("TAXES"))
+        for t in (self.t_recu, self.t_dep, self.t_solde, self.t_marge, self.t_taxes):
+            tuiles.addWidget(t, 1)
+        rv.addLayout(tuiles)
+
+        graphs = QHBoxLayout()
+        graphs.setSpacing(14)
+        self.flux = _GraphFlux()
+        self.cumul = _GraphCumul()
+        self.titre_flux = QLabel("Flux par jour")
+        leg = QLabel(f'<span style="color:{TAB_BARRE_RECU}">■</span> Reçu'
+                     f'&nbsp;&nbsp;&nbsp;<span style="color:{TAB_BARRE_DEP}">■</span> Dépensé')
+        leg.setStyleSheet(f"color:{TAB_ENCRE}; font-size:7.5pt; background:transparent;")
+        titre_cumul = QLabel("Solde cumulé")
+        for lab in (self.titre_flux, titre_cumul):
+            lab.setStyleSheet(f"color:{TAB_ENCRE}; font-size:8.5pt; font-weight:bold; "
+                              "background:transparent;")
+        col1 = QVBoxLayout()
+        col1.setSpacing(2)
+        l1 = QHBoxLayout()
+        l1.addWidget(self.titre_flux)
+        l1.addStretch(1)
+        l1.addWidget(leg)
+        col1.addLayout(l1)
+        col1.addWidget(self.flux, 1)
+        col2 = QVBoxLayout()
+        col2.setSpacing(2)
+        col2.addWidget(titre_cumul)
+        col2.addWidget(self.cumul, 1)
+        graphs.addLayout(col1, 3)
+        graphs.addLayout(col2, 2)
+        rv.addLayout(graphs, 5)
+
+        cartes = QHBoxLayout()
+        cartes.setSpacing(8)
+        self.c_dep = _Classement("Où part l’argent", TAB_BARRE_DEP, "Aucune dépense sur la période")
+        self.c_rec = _Classement("D’où il vient", TAB_BARRE_RECU, "Aucune entrée sur la période")
+        self.c_contacts = _Classement("Contacts (transferts reçus)", TAB_BARRE_RECU,
+                                      "Aucun transfert reçu")
+        for c in (self.c_dep, self.c_rec, self.c_contacts):
+            cartes.addWidget(c, 1)
+        rv.addLayout(cartes, 4)
+        self.pages.addWidget(resume)
+
+        self.page_hist = QWidget()
+        self.hist_layout = QVBoxLayout(self.page_hist)
+        self.hist_layout.setContentsMargins(0, 0, 0, 0)
+        self.hist_layout.setSpacing(0)
+        self.pages.addWidget(self.page_hist)
+        v.addWidget(self.pages, 1)
+        self.montrer(0)
+
+    def montrer(self, i):
+        self.pages.setCurrentIndex(i)
+        for k, b in enumerate(self.onglets):
+            actif = k == i
+            b.setStyleSheet(
+                "QPushButton { background:transparent; border:none; padding:2px 0; "
+                f"border-bottom:2px solid {PHONE_ACCENT if actif else 'transparent'}; "
+                f"color:{TAB_ENCRE if actif else _W_ONGLET}; font-size:9.5pt; "
+                f"font-weight:{'bold' if actif else 'normal'}; }}")
+
+    def afficher(self, st, period):
+        net, marge = st["net"], st["marge"]
+        self.t_recu.set(_signe(st["recu"]), TAB_TXT_RECU,
+                        f"{st['n_recu']} opération{'s' if st['n_recu'] > 1 else ''}")
+        self.t_dep.set("−" + _fmt_amount(st["dep"]), TAB_TXT_DEP,
+                       f"{st['n_dep']} opération{'s' if st['n_dep'] > 1 else ''}")
+        self.t_solde.set(_signe(net), TAB_TXT_RECU if net >= 0 else TAB_TXT_DEP,
+                         _PERIODE_TXT.get(period, ""))
+        self.t_marge.set(_signe(marge), TAB_TXT_RECU if marge >= 0 else TAB_TXT_DEP,
+                         "vendu − acheté")
+        self.t_taxes.set(_fmt_amount(st["taxes"]), TAB_ENCRE, "0,5 % des transferts")
+        self.titre_flux.setText(_UNITE_TXT.get(st["unite"], "Flux"))
+        self.flux.set_seaux(st["seaux"])
+        self.cumul.set_seaux(st["seaux"])
+        self.c_dep.set_lignes(st["depenses"], st["dep"])
+        self.c_rec.set_lignes(st["revenus"], st["recu"])
+        self.c_contacts.set_lignes(st["contacts"],
+                                   dict(st["revenus"]).get("Transferts reçus", 0))
+
+
 class WalletApp(PhoneApp):
     """Portefeuille du CircusPhone. Affiche l'historique cumule des
     mouvements aUEC (envois/receptions entre joueurs avec split net/taxe,
@@ -928,6 +1816,7 @@ class WalletApp(PhoneApp):
     APP_ICON = (_LazyPhoneIcon("wallet", "\u20B5")
                 if _LazyPhoneIcon is not None else "\u20B5")
     CAPTURES_KEYBOARD = False      # app non-jeu : nav D-pad standard
+    TABLETTE = True                # [0.5] tableau de bord en tablette
 
     def __init__(self, screen_w, screen_h, screen_radius, services, parent=None):
         super().__init__(screen_w, screen_h, screen_radius, services, parent)
@@ -957,6 +1846,10 @@ class WalletApp(PhoneApp):
         # [build 60] scan des anciens logs (logbackups)
         self._backups_thread: Optional[LogBackupsScanThread] = None
         self._backups_dirty = False   # au moins 1 op ingeree par le scan
+        # [0.5] Tablette : forme en cours et mise a jour groupee.
+        self._forme_tablette = False
+        self._vue_tab = None
+        self._maj_tab_prevue = False
 
         self._build_screen()
         self._populate_from_ops()
@@ -992,9 +1885,9 @@ class WalletApp(PhoneApp):
         self.btn_menu.setFixedSize(26, 26)
         self.btn_menu.setCursor(Qt.PointingHandCursor)
         self.btn_menu.setStyleSheet(
-            "QPushButton { color:#5a6068; background:#f1f3f5; border:none; "
+            f"QPushButton {{ color:{_W_SEC}; background:{_W_SEGMENT}; border:none; "
             "  border-radius:13px; font-size:13pt; font-weight:700; }"
-            "QPushButton:hover { background:#e2e6ea; color:#1a1a1a; }"
+            f"QPushButton:hover {{ background:{_W_SURVOL_BTN}; color:{PHONE_NAME_DARK}; }}"
         )
         self.btn_menu.clicked.connect(self._open_menu)
         top.addWidget(self.btn_menu, 0)
@@ -1003,7 +1896,7 @@ class WalletApp(PhoneApp):
         # --- Filtre par periode (segmente) : 24h / 7j / 30j / Tout --------
         self._period = "all"
         seg = QWidget()
-        seg.setStyleSheet("background:#f1f3f5; border-radius:14px;")
+        seg.setStyleSheet(f"background:{_W_SEGMENT}; border-radius:14px;")
         sh = QHBoxLayout(seg)
         sh.setContentsMargins(3, 3, 3, 3)
         sh.setSpacing(2)
@@ -1028,7 +1921,7 @@ class WalletApp(PhoneApp):
             c.setSpacing(1)
             lab = QLabel(label_txt)
             lab.setAlignment(Qt.AlignCenter)
-            lab.setStyleSheet("color:#9aa0a6; font-size:7pt; "
+            lab.setStyleSheet(f"color:{PHONE_NAME_GREY}; font-size:7pt; "
                               "font-weight:bold; background:transparent;")
             val = QLabel("+0")
             val.setAlignment(Qt.AlignCenter)
@@ -1055,7 +1948,7 @@ class WalletApp(PhoneApp):
         vsep = QFrame()
         vsep.setFrameShape(QFrame.VLine)
         vsep.setFixedWidth(1)
-        vsep.setStyleSheet("background:#eceef0; border:none; margin:4px 6px;")
+        vsep.setStyleSheet(f"background:{_W_LIGNE}; border:none; margin:4px 6px;")
         summ.addWidget(vsep)
         summ.addLayout(col_net)
         hv.addLayout(summ)
@@ -1069,8 +1962,10 @@ class WalletApp(PhoneApp):
 
         sep = QFrame()
         sep.setFixedHeight(1)
-        sep.setStyleSheet("background:#eceef0; border:none;")
+        sep.setStyleSheet(f"background:{_W_LIGNE}; border:none;")
         sv.addWidget(sep)
+        # [0.5] Retenus pour la bascule telephone <-> tablette.
+        self._sv, self._entete_tel, self._sep_tel = sv, header, sep
 
         # Liste scrollable.
         self.scroll = QScrollArea()
@@ -1079,7 +1974,7 @@ class WalletApp(PhoneApp):
         self.scroll.setStyleSheet(
             "QScrollArea { background:transparent; border:none; }"
             "QScrollBar:vertical { width:6px; background:transparent; }"
-            "QScrollBar::handle:vertical { background:#d4d8dc; border-radius:3px; }"
+            f"QScrollBar::handle:vertical {{ background:{_W_ASCENSEUR}; border-radius:3px; }}"
         )
         self.list_host = QWidget()
         self.list_host.setStyleSheet("background:transparent;")
@@ -1100,6 +1995,11 @@ class WalletApp(PhoneApp):
         self.scroll.setWidget(self.list_host)
         sv.addWidget(self.scroll, 1)
 
+        # [0.5] Ecran de tablette, cache sur le telephone.
+        self._vue_tab = _VueTablette(self)
+        self._vue_tab.hide()
+        sv.addWidget(self._vue_tab, 1)
+
     # ------------------------------------------------------------------
     #  Cycle de vie (contrat PhoneApp)
     # ------------------------------------------------------------------
@@ -1117,6 +2017,8 @@ class WalletApp(PhoneApp):
         # (aucun nouveau fichier -> scan instantane) ; le garde
         # _backups_thread evite les scans concurrents.
         self._start_backups_scan()
+        # [0.5] Les seaux du tableau de bord suivent l'heure.
+        self._maj_tablette_now()
 
     def on_hide(self):
         """Quitte l'ecran : no-op. Contrairement aux jeux, le wallet doit
@@ -1129,7 +2031,16 @@ class WalletApp(PhoneApp):
     def handle_nav(self, direction: str) -> bool:
         """Gauche/Droite : change le filtre de periode (applique aussitot).
         Haut/Bas : fait defiler la liste des transactions. Retourne True si
-        l'action a ete consommee."""
+        l'action a ete consommee.
+        [0.5] Tablette : Entree passe de Resume a Historique et retour ;
+        Haut/Bas ne defilent que dans l'Historique."""
+        if self._forme_tablette and self._vue_tab is not None:
+            vt = self._vue_tab
+            if direction == "enter":
+                vt.montrer(1 - vt.pages.currentIndex())
+                return True
+            if direction in ("up", "down") and vt.pages.currentIndex() == 0:
+                return True
         if direction in ("left", "right"):
             order = self._PERIOD_ORDER
             try:
@@ -1149,6 +2060,54 @@ class WalletApp(PhoneApp):
                 pass
             return True
         return False
+
+    # --- [0.5] Tablette ------------------------------------------------
+    def _en_tablette(self) -> bool:
+        """Vrai quand l'app est nettement plus large qu'un ecran de
+        telephone : la tablette lui donne toute sa largeur."""
+        return self.width() > self._screen_w * 1.5
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self._vue_tab is not None and self._en_tablette() != self._forme_tablette:
+            self._appliquer_forme(self._en_tablette())
+
+    def _appliquer_forme(self, tablette: bool):
+        """Tablette : en-tete du telephone cache, tableau de bord affiche,
+        liste deplacee dans l'onglet Historique. Telephone : l'inverse."""
+        self._forme_tablette = tablette
+        vt = self._vue_tab
+        if tablette:
+            self._sv.removeWidget(self.scroll)
+            vt.hist_layout.addWidget(self.scroll)
+            self._entete_tel.hide()
+            self._sep_tel.hide()
+            vt.show()
+            self._restyle_period()
+            self._maj_tablette_now()
+        else:
+            vt.hist_layout.removeWidget(self.scroll)
+            self._sv.insertWidget(2, self.scroll, 1)
+            vt.hide()
+            self._entete_tel.show()
+            self._sep_tel.show()
+        self.scroll.show()
+
+    def _maj_tablette(self):
+        """Recalcul du tableau de bord, groupe : une rafale d'operations
+        (rattrapage du log) ne le recalcule qu'une fois."""
+        if not self._forme_tablette or self._maj_tab_prevue:
+            return
+        self._maj_tab_prevue = True
+        QTimer.singleShot(0, self._maj_tablette_now)
+
+    def _maj_tablette_now(self):
+        self._maj_tab_prevue = False
+        if not self._forme_tablette or self._vue_tab is None:
+            return
+        now = datetime.datetime.now(datetime.timezone.utc)
+        st = stats_portefeuille(self._ops, self._period, self._period_start(), now)
+        self._vue_tab.afficher(st, self._period)
 
     def shutdown(self):
         """Liberation a la destruction de l'app (appelable par l'overlay) :
@@ -1468,18 +2427,22 @@ class WalletApp(PhoneApp):
         self._update_total()
 
     def _restyle_period(self):
-        for k, b in self._period_btns.items():
+        # [0.5] Les boutons de la tablette suivent le meme style.
+        boutons = list(self._period_btns.items())
+        if self._vue_tab is not None:
+            boutons += list(self._vue_tab.periodes.items())
+        for k, b in boutons:
             if k == self._period:
                 b.setStyleSheet(
-                    "QPushButton { background:#2f6fed; color:#ffffff; "
+                    f"QPushButton {{ background:{PHONE_ACCENT}; color:#ffffff; "
                     "border:none; border-radius:12px; font-size:9pt; "
                     "font-weight:700; }")
             else:
                 b.setStyleSheet(
-                    "QPushButton { background:transparent; color:#5a6068; "
+                    f"QPushButton {{ background:transparent; color:{_W_SEC}; "
                     "border:none; border-radius:12px; font-size:9pt; "
                     "font-weight:600; }"
-                    "QPushButton:hover { color:#1a1a1a; }")
+                    f"QPushButton:hover {{ color:{PHONE_NAME_DARK}; }}")
 
     def _update_total(self):
         """Rafraichit le resume (Entre/Sorti/Solde) pour la periode courante
@@ -1502,6 +2465,7 @@ class WalletApp(PhoneApp):
             if isinstance(w, TransferRow):
                 w.setVisible(self._op_in_period(w._op, start))
         self._restyle_period()
+        self._maj_tablette()            # [0.5] tableau de bord
 
     def _populate_from_ops(self):
         """Construit les cartes depuis le JSON au demarrage (sans flash,
@@ -1516,7 +2480,10 @@ class WalletApp(PhoneApp):
     # ------------------------------------------------------------------
     #  Menu « ⋯ »
     # ------------------------------------------------------------------
-    def _open_menu(self):
+    def _open_menu(self, btn=None):
+        # [0.5] btn : bouton « ⋯ » d'ou part le menu (celui de la tablette
+        # en tablette) ; par defaut celui du telephone.
+        btn = btn or self.btn_menu
         m = QMenu(self)
         m.setStyleSheet(
             "QMenu { background:#1f242b; color:#e6e6e6; border:1px solid #30363d; "
@@ -1527,7 +2494,7 @@ class WalletApp(PhoneApp):
         standalone = getattr(self.services, "gamelog", None) is None
         act_pick = m.addAction("Choisir Game.log…") if standalone else None
         act_clear = m.addAction("Vider l'historique")
-        pos = self.btn_menu.mapToGlobal(self.btn_menu.rect().bottomLeft())
+        pos = btn.mapToGlobal(btn.rect().bottomLeft())
         chosen = m.exec(pos)
         if chosen is None:
             return
@@ -1605,6 +2572,10 @@ class WalletApp(PhoneApp):
         self.lbl_status.setStyleSheet(
             f"color:{color}; font-size:8pt; background:transparent;"
         )
+        if self._vue_tab is not None:      # [0.5] meme statut en tablette
+            self._vue_tab.lbl_status.setText(msg)
+            self._vue_tab.lbl_status.setStyleSheet(
+                f"color:{color}; font-size:8pt; background:transparent;")
 
 
 # ======================================================================

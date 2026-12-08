@@ -8,7 +8,9 @@ App NON-jeu (CAPTURES_KEYBOARD=False) : l'overlay route le D-pad via
 handle_nav. Icone du home : roue dentee (glyphe « ⚙ »).
 
 Deux ecrans (self._state) :
-  - "list"      : liste des reglages -> "Photo de profil" / "Fond d'écran".
+  - "list"      : liste des reglages -> "Photo de profil" / "Fond d'écran" /
+                  "Mode sombre" ([0.5 04/12] interrupteur : sig_toggle_dark,
+                  l'overlay bascule et rappelle set_sombre()).
   - "wallpaper" : GRILLE de fonds. Tuiles, dans l'ordre :
         1) les images du DOSSIER utilisateur (circusvoip_phone_wallpapers/),
         2) quelques fonds proposes, generes par code (degrades),
@@ -108,13 +110,16 @@ class SettingsApp(PhoneApp):
     sig_open_wallpaper = Signal()              # import image perso (tuile « + »)
     sig_apply_wallpaper = Signal(object, str, str)  # (pixmap, key, path)
     sig_reset_wallpaper = Signal()             # revenir au fond par defaut
+    sig_toggle_dark = Signal()                 # [0.5] bouton « Mode sombre »
 
     def __init__(self, screen_w, screen_h, screen_radius, services, parent=None):
         super().__init__(screen_w, screen_h, screen_radius, services, parent)
         self.resize(int(screen_w), int(screen_h))
         self._screen_radius = int(screen_radius)
         self._state = "list"
-        self._items = ["Photo de profil", "Fond d'écran"]
+        self._items = ["Photo de profil", "Fond d'écran", "Mode sombre"]
+        # [0.5 04/12] Etat de l'interrupteur, pousse par l'overlay.
+        self._sombre = False
         self._index = 0
         self._rects = []
         # Grille de fonds.
@@ -141,6 +146,11 @@ class SettingsApp(PhoneApp):
     def set_selected_key(self, key):
         # Aucun fond configure -> la tuile « Défaut » est cochee.
         self._selected_key = key or _DEFAULT_KEY
+        self.update()
+
+    def set_sombre(self, sombre):
+        """[0.5 04/12] Etat du mode sombre (interrupteur du 3e bouton)."""
+        self._sombre = bool(sombre)
         self.update()
 
     def set_mon_numero(self, numero):
@@ -362,6 +372,11 @@ class SettingsApp(PhoneApp):
             self._ensure_wp_visible()
             self._state = "wallpaper"
             self.update()
+        elif self._index == 2:
+            # [0.5 04/12] L'overlay bascule le theme puis rappelle
+            # set_sombre() : l'interrupteur montre l'etat reel.
+            try: self.sig_toggle_dark.emit()
+            except Exception: pass
 
     def _activate_wallpaper(self):
         if not self._tiles:
@@ -519,7 +534,35 @@ class SettingsApp(PhoneApp):
             else:
                 p.setBrush(QColor(_PANEL)); p.setPen(QPen(QColor(_BORDER), 1.5))
                 p.drawRoundedRect(r, rad, rad); p.setPen(QColor(_TEXT))
-            p.setFont(fb); p.drawText(r, Qt.AlignCenter, label)
+            p.setFont(fb)
+            if i == 2:
+                self._draw_switch_row(p, r, label, i == self._index)
+            else:
+                p.drawText(r, Qt.AlignCenter, label)
+
+    def _draw_switch_row(self, p, r, label, vise):
+        """[0.5 04/12] « Mode sombre » : libelle a gauche, interrupteur a
+        droite (bouton a droite = sombre). Sur le bouton vise (fond bleu),
+        piste blanche translucide pour rester visible."""
+        marge = r.height() * 0.36
+        sh = r.height() * 0.42
+        sw = sh * 1.85
+        p.drawText(QRectF(r.x() + marge, r.y(), r.width() - sw - 2 * marge,
+                          r.height()), Qt.AlignVCenter | Qt.AlignLeft, label)
+        piste = QRectF(r.right() - marge - sw, r.center().y() - sh / 2, sw, sh)
+        if vise:
+            fond = QColor(255, 255, 255, 150 if self._sombre else 70)
+        else:
+            fond = QColor(_ACCENT) if self._sombre else QColor(_BORDER)
+        p.save()
+        p.setPen(Qt.NoPen)
+        p.setBrush(fond)
+        p.drawRoundedRect(piste, sh / 2, sh / 2)
+        d = sh - 6
+        x = piste.right() - 3 - d if self._sombre else piste.x() + 3
+        p.setBrush(QColor("#ffffff"))
+        p.drawEllipse(QRectF(x, piste.y() + 3, d, d))
+        p.restore()
 
     def _draw_wallpaper(self, p):
         w, h = self.width(), self.height()

@@ -97,6 +97,7 @@ _OR     = "#b7791f"
 _SEP    = "#e6e8eb"
 _GRISE  = "#f1f3f4"
 _HALO   = "#000000"   # noir : un halo bleu disparait sur un bouton bleu
+_ACCENT_FOND = "rgba(47,111,237,0.10)"   # [0.5] fond bleute (barre, etiquettes)
 
 _STYLE_CHAMP = (
     f"QLineEdit,QTextEdit{{color:{_TXT};background:{_BG};"
@@ -112,6 +113,32 @@ _COUL_CAT = {
     A.CAT_EVENEMENT:   "#8250df",
     A.CAT_VENTE:       _VERT,
 }
+
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres) :
+# circusvoip_phone_theme remplace ces globales par la palette du mode
+# choisi ; l'app est reconstruite a sa prochaine ouverture. Clair = les
+# valeurs ci-dessus, inchangees. Halo blanc en sombre (le noir y disparait).
+try:
+    from circusvoip_phone_theme import palette as _palette_theme
+except Exception:
+    _palette_theme = None
+if _palette_theme is not None:
+    _CLAIR_TH = {"_BG": _BG, "_TXT": _TXT, "_MUTED": _MUTED, "_ACCENT": _ACCENT, "_VERT": _VERT, "_ROUGE": _ROUGE, "_OR": _OR, "_SEP": _SEP, "_GRISE": _GRISE, "_HALO": _HALO, "_ACCENT_FOND": _ACCENT_FOND, "_STYLE_CHAMP": _STYLE_CHAMP}
+    _SOMBRE_TH = {"_BG": "#0d1117", "_TXT": "#e6edf3", "_MUTED": "#9aa0a6", "_ACCENT": "#3b7cf0", "_VERT": "#3fb950", "_ROUGE": "#f85149", "_SEP": "#30363d", "_GRISE": "#21262d", "_HALO": "#ffffff", "_ACCENT_FOND": "rgba(59,124,240,0.18)", "_OR": "#d29922"}
+    _d = _SOMBRE_TH
+    _SOMBRE_TH["_STYLE_CHAMP"] = (
+        f"QLineEdit,QTextEdit{{color:{_d['_TXT']};background:{_d['_BG']};"
+        f"border:1px solid {_d['_SEP']};border-radius:10px;padding:6px 8px;"
+        f"font-size:9pt;}}"
+        f"QLineEdit::placeholder,QTextEdit::placeholder{{color:{_d['_MUTED']};}}"
+    )
+    _CLAIR_TH["_COUL_CAT"] = _COUL_CAT
+    _SOMBRE_TH["_COUL_CAT"] = {
+        A.CAT_RECRUTEMENT: _SOMBRE_TH["_ACCENT"],
+        A.CAT_EVENEMENT:   "#a371f7",      # violet lisible sur fond sombre
+        A.CAT_VENTE:       _SOMBRE_TH["_VERT"],
+    }
+    _palette_theme(globals(), _CLAIR_TH, _SOMBRE_TH)
 
 
 def _envoyer(payload: dict) -> bool:
@@ -228,7 +255,7 @@ class _Onglets(QWidget):
     def set_nav_highlight(self, selected):
         if selected:
             self.setStyleSheet(
-                f"background:rgba(47,111,237,0.10);"
+                f"background:{_ACCENT_FOND};"
                 f"border:2px solid {_ACCENT};border-radius:8px;")
         else:
             self.setStyleSheet("")

@@ -315,6 +315,10 @@ class PhoneApp(QWidget):
                           l'overlay de basculer en capture clavier brute
                           (keyPressEvent de l'app) au lieu du D-pad. False
                           => l'overlay route les fleches via handle_nav().
+      TABLETTE          : [0.5] True si l'app a une mise en page tablette
+                          (paysage, toute la largeur). False => en mode
+                          tablette, l'app reste en portrait, a la taille du
+                          telephone, centree (circusvoip_phone_tablette).
 
     Cycle de vie (appele par l'overlay, jamais par l'app elle-meme) :
       on_show() : l'app devient l'ecran courant. (Re)demarre timers/threads.
@@ -332,6 +336,7 @@ class PhoneApp(QWidget):
     APP_NAME: str = "App"
     APP_ICON: Union[QPixmap, str, None] = None
     CAPTURES_KEYBOARD: bool = False
+    TABLETTE: bool = False   # [0.5] mise en page tablette (paysage)
 
     # Emis par une app pour demander a l'overlay de revenir au home (ex.
     # bouton "Quitter" d'un menu de jeu). L'overlay connecte ce signal a
@@ -452,6 +457,12 @@ class PhoneHome(QWidget):
         # rouge en coin d'icone, comme la pastille unread des contacts).
         # Rempli par l'overlay via set_badges() ; le home ne calcule rien.
         self._badges: set = set()
+        # [0.5] Tablette : colonnes et largeur de reference (celle du
+        # telephone) posees par set_grille() ; None = telephone.
+        self._cols = None
+        self._largeur_ref = None
+        # [0.5] Fond d'ecran pret a peindre : (cle, QPixmap). Cf. _fond().
+        self._fond_cache = None
         # Taille de reference (le widget peut etre redimensionne par le
         # stack ; le paint utilise self.width()/height() de toute facon).
         self.resize(int(screen_w), int(screen_h))
@@ -481,6 +492,73 @@ class PhoneHome(QWidget):
             self._badges = new
             self.update()
 
+    def set_grille(self, cols=None, largeur_ref=None) -> None:
+        """[0.5] Tablette : grille sur `cols` colonnes, sur toute la
+        largeur, icones et libelles a la taille qu'ils ont sur un
+        telephone large de `largeur_ref`. set_grille() = telephone."""
+        self._cols = int(cols) if cols else None
+        self._largeur_ref = float(largeur_ref) if largeur_ref else None
+        self.update()
+
+    @staticmethod
+    def _densite(p) -> float:
+        """[0.5] Pixels d'ecran par pixel du telephone : 1,5 a 150 %,
+        fois l'agrandissement de la tablette (le dessin passe alors par
+        la vue agrandie, deja comprise dans la transformation)."""
+        try:
+            t = p.deviceTransform()
+            d = (t.m11() ** 2 + t.m12() ** 2) ** 0.5
+            return round(min(4.0, max(1.0, d)), 3)
+        except Exception:
+            return 1.0
+
+    def _fond(self, w: int, h: int, densite: float) -> QPixmap:
+        """[0.5] Fond d'ecran pret a peindre, a la densite reelle de
+        l'ecran (net en 4K et sur la tablette), garde en cache : avant,
+        la photo entiere etait remise a l'echelle a chaque dessin.
+
+        Couvrant et recentre, comme avant. Sauf en tablette, pour une
+        image bien plus etroite que l'ecran (fond portrait, conseille
+        pour le telephone) : couvrante, elle serait agrandie x4 et
+        coupee. Elle est alors montree entiere, a la hauteur de
+        l'ecran, sur elle-meme floutee et assombrie."""
+        src = self._wallpaper
+        cle = (src.cacheKey(), w, h, densite, bool(self._largeur_ref))
+        if self._fond_cache is not None and self._fond_cache[0] == cle:
+            return self._fond_cache[1]
+        pw = max(1, int(round(w * densite)))
+        ph = max(1, int(round(h * densite)))
+        iw, ih = max(1, src.width()), max(1, src.height())
+        etroite = bool(self._largeur_ref) and iw / ih < 0.75 * w / max(1, h)
+        fond = QPixmap(pw, ph)
+        fond.fill(QColor(0, 0, 0))
+        pr = QPainter(fond)
+        pr.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        if etroite:
+            # Flou bon marche : reduite a 1/24, recadree, reagrandie en
+            # deux fois (sans damier).
+            sw, sh = max(1, pw // 24), max(1, ph // 24)
+            pt = src.scaled(sw, sh, Qt.KeepAspectRatioByExpanding,
+                            Qt.SmoothTransformation)
+            pt = pt.copy((pt.width() - sw) // 2, (pt.height() - sh) // 2, sw, sh)
+            pt = pt.scaled(max(1, pw // 6), max(1, ph // 6),
+                           Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            pr.drawPixmap(0, 0, pt.scaled(pw, ph, Qt.IgnoreAspectRatio,
+                                          Qt.SmoothTransformation))
+            pr.fillRect(0, 0, pw, ph, QColor(0, 0, 0, 110))
+            entiere = src.scaled(pw, ph, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pr.drawPixmap((pw - entiere.width()) // 2,
+                          (ph - entiere.height()) // 2, entiere)
+        else:
+            sc = src.scaled(pw, ph, Qt.KeepAspectRatioByExpanding,
+                            Qt.SmoothTransformation)
+            pr.drawPixmap(0, 0, sc, (sc.width() - pw) // 2,
+                          (sc.height() - ph) // 2, pw, ph)
+        pr.end()
+        fond.setDevicePixelRatio(densite)
+        self._fond_cache = (cle, fond)
+        return fond
+
     @property
     def selected_index(self) -> int:
         return self._sel
@@ -500,7 +578,7 @@ class PhoneHome(QWidget):
         n = len(self._entries)
         if n == 0:
             return True
-        c = self.COLS
+        c = self._cols or self.COLS
         if direction == "left":
             self._sel = max(0, self._sel - 1)
         elif direction == "right":
@@ -531,13 +609,17 @@ class PhoneHome(QWidget):
         """Retourne [(icon_rect, label_rect, index), ...] pour la taille
         courante. icon_rect est un carre ; label_rect est dessous."""
         w, h = self.width(), self.height()
-        cols = self.COLS
+        cols = self._cols or self.COLS
         margin_x = w * 0.06
         top      = h * 0.09          # marge haute (laisse respirer le bandeau)
         usable_w = w - 2 * margin_x
         col_w    = usable_w / cols
-        icon_sz  = col_w * 0.60      # cote du carre d'icone
-        row_h    = col_w * 1.20      # icone + libelle + interligne
+        # [0.5] Icones et lignes a la taille du telephone, meme quand la
+        # grille s'etale sur la tablette (sinon x3,7 en largeur).
+        ref = self._largeur_ref or w
+        col_ref  = ref * (1 - 2 * 0.06) / self.COLS
+        icon_sz  = col_ref * 0.60    # cote du carre d'icone
+        row_h    = col_ref * 1.20    # icone + libelle + interligne
         cells = []
         for i in range(len(self._entries)):
             row = i // cols
@@ -567,13 +649,9 @@ class PhoneHome(QWidget):
 
         # 2) Fond d'ecran (couvrant, recentre) ou aplat sombre de repli.
         if self._wallpaper is not None and not self._wallpaper.isNull():
-            scaled = self._wallpaper.scaled(
-                w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation
-            )
-            # Recentrer le surplus.
-            ox = (scaled.width() - w) // 2
-            oy = (scaled.height() - h) // 2
-            p.drawPixmap(0, 0, scaled, ox, oy, w, h)
+            # [0.5] Couvrant et recentre (ou entier sur flou en tablette),
+            # prepare une fois a la densite de l'ecran : cf. _fond().
+            p.drawPixmap(0, 0, self._fond(w, h, self._densite(p)))
             # Voile leger pour la lisibilite des libelles sur photo claire.
             p.fillRect(self.rect(), QColor(0, 0, 0, 60))
         else:
@@ -590,7 +668,7 @@ class PhoneHome(QWidget):
         # 3) Grille d'icones.
         cells = self._layout_cells()
         label_font = QFont()
-        label_font.setPointSizeF(max(7.0, w * 0.035))
+        label_font.setPointSizeF(max(7.0, (self._largeur_ref or w) * 0.035))
         for icon_rect, label_rect, i in cells:
             entry = self._entries[i]
             # Halo de selection (derriere l'icone).

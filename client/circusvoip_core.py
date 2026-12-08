@@ -15,7 +15,7 @@ client (UI Qt) qui n'ont rien a voir avec le rendu graphique :
 - Game.log de Star Citizen (tail + parsing)
 - Detection casque (helmet scan via OCR de la boussole)
 - Boucles audio WebSocket
-- Boucle OCR principale (lit la position SC en continu)
+- Boucle de position (lit le service OCR en continu, 0.5)
 
 Le module s'utilise typiquement en :
     from circusvoip_core import (
@@ -114,10 +114,9 @@ def set_audio_port(port):
 # v0.2 (optim perf) : periode des logs [STATS Xs] et [METRICS] dans la
 # boucle OCR. Reduire cette valeur pendant les phases d'optimisation pour
 # voir evoluer la conso CPU/GPU/RAM plus rapidement. Defaut 30s en prod.
-# Le cleanup VRAM CUDA reste sur sa cadence propre (30s) pour ne pas
-# multiplier les torch.cuda.empty_cache() inutilement.
+# [0.5] Le vidage de la VRAM CUDA est parti avec EasyOCR, dans le
+# service OCR (circusvoip_ocr_server.py).
 STATS_PERIOD_S = 30.0       # prod : 30s (phase optim : 10s)
-VRAM_CLEANUP_PERIOD_S = 30.0  # cleanup VRAM CUDA (cadence inchangee)
 
 # Delai de "linger" apres relachement du PTT radio (en millisecondes).
 # Quand l'utilisateur relache la touche radio, on garde state.radio_active
@@ -582,16 +581,7 @@ def _log_profiling_metrics():
                 struct_sizes.append(f"remote_bufs={len(state.audio_io._remote_buffers)}")
             except Exception:
                 pass
-        # Caches sign-flip dans sc_ocr (peuvent grossir avec les containers visites)
-        try:
-            import circusvoip_sc_ocr as _sco
-            for attr in ("_sign_memory_per_container", "_sign_correction_streak",
-                         "_sign_correction_history", "_sign_restore_guard_streak"):
-                d = getattr(_sco, attr, None)
-                if isinstance(d, dict):
-                    struct_sizes.append(f"{attr}={len(d)}")
-        except Exception:
-            pass
+        # [0.5] Caches de signe : dans le service OCR.
         if struct_sizes:
             parts.append("sizes={" + " ".join(struct_sizes) + "}")
     except Exception:
@@ -714,8 +704,10 @@ class State:
     # decide de son experience, son reglage n'est pas impose aux autres.
     rp_mode          = False
     # [PROXIMITE VERTICALE 28/07/2026] Ponderation de dz dans les
-    # vaisseaux. Desactive par defaut : c'est un test, active depuis les
-    # Parametres du client.
+    # vaisseaux. TOUJOURS ACTIVE depuis le build 80 : le client force
+    # cette valeur a True au chargement de la config. La case des
+    # Parametres ne servait qu'aux tests et a ete retiree. False n'est
+    # ici que la valeur avant initialisation.
     vertical_prox_enabled = False
     # Etat casque local. Defaut True (heuristique : la majorite des joueurs
     # portent un casque en jeu, donc en cas d'incertitude initiale on suppose
@@ -1280,6 +1272,7 @@ class RadioKeyListener:
         # CircusPhone (D4 etape 4) : callbacks des 5 raccourcis telephone.
         # Tous declenches au press (toggle simple, pas de press/release).
         self._on_phone_open    = None
+        self._on_phone_tablet  = None   # [0.5] Alt + touche d'ouverture
         self._on_phone_accept  = None
         self._on_phone_decline = None
         self._on_phone_mute    = None
@@ -1415,7 +1408,8 @@ class RadioKeyListener:
                              on_phone_open=None, on_phone_accept=None,
                              on_phone_decline=None, on_phone_mute=None,
                              on_phone_speaker=None,
-                             on_toggle_mask=None):
+                             on_toggle_mask=None,
+                             on_phone_tablet=None):
         """Enregistre les callbacks de toggle (appeles depuis un thread non-UI).
         Les callbacks doivent etre thread-safe (utiliser root.after en interne)."""
         self._on_toggle_mic   = on_mic
@@ -1433,6 +1427,8 @@ class RadioKeyListener:
         self._on_phone_decline = on_phone_decline
         self._on_phone_mute    = on_phone_mute
         self._on_phone_speaker = on_phone_speaker
+        # [0.5] Tablette : Alt + touche d'ouverture (cf. _check_toggles).
+        self._on_phone_tablet  = on_phone_tablet
 
     # ---- PTT profil : meme logique que radio mais bascule aussi le canal ----
     # Au press : signale a l'UI (callback) qui va faire set_channel(my_profile)
@@ -1633,7 +1629,19 @@ class RadioKeyListener:
         # si l'action est legitime (ex: phone_accept ne fait rien hors
         # appel entrant - geste cote MainWindow).
         ph_open = state.phone_open_key or ""
-        if ph_open and self._on_phone_open and \
+        # [0.5] Tablette : Alt + la touche d'ouverture bascule telephone <->
+        # tablette. Testee AVANT l'ouverture : le matching n'exclut pas les
+        # modifieurs en trop, F6 seul matcherait aussi Alt+F6 et fermerait
+        # le telephone en meme temps. Une touche d'ouverture qui contient
+        # deja Alt n'a pas de bascule.
+        ph_tab = ""
+        if ph_open and "alt" not in _combo_to_keys(ph_open)[0]:
+            ph_tab = "alt+" + ph_open
+        if ph_tab and self._on_phone_tablet and \
+                _combo_matches_pressed(ph_tab, self._currently_pressed, key_str):
+            try: self._on_phone_tablet()
+            except Exception: pass
+        elif ph_open and self._on_phone_open and \
                 _combo_matches_pressed(ph_open, self._currently_pressed, key_str):
             try: self._on_phone_open()
             except Exception: pass
@@ -2956,24 +2964,22 @@ def _heartbeat_loop(ui: "ClientUI"):
 
 
 # ======================================================================
-# OCR loop : import des helpers depuis circusvoip_sc_ocr
+# Boucle de position : helpers de circusvoip_sc_ocr et service OCR
 # ======================================================================
-# La boucle OCR principale (_ocr_loop_inner) utilise plusieurs fonctions
-# du module circusvoip_sc_ocr : read_coords (capture+OCR), distance
-# (euclidien 3D), _apply_sign_memory (correction signe), _is_sign_flip
-# (validation), _are_containers_similar, _is_cave_container.
-# On les importe ici pour les avoir au niveau module.
+# [0.5] La lecture de l'ecran (capture + EasyOCR) se fait dans un processus
+# a part, le service OCR (circusvoip_ocr_server.py), joint par
+# circusvoip_ocr_service.py. Le client n'importe plus de circusvoip_sc_ocr
+# que des fonctions sans EasyOCR : distance, volume, listes de zones,
+# comparaison de containers, et le parseur pour les lectures de Circus OCR.
+# La memoire et le vote de signe, la restauration des '-', le vidage de la
+# VRAM sont dans le service : ils partiront avec EasyOCR.
 
 from circusvoip_sc_ocr import (
-    read_coords,
     distance,
     is_ship_zone,
     VERTICAL_WEIGHT_FACTOR,
     compute_proximity_volume,
-    auto_ocr_zone,
-    list_monitors,
-    _apply_sign_memory,
-    _is_sign_flip,
+    parse_coords,
     _are_containers_similar,
     _is_sticky_zone_variant,
     _is_cave_container,
@@ -3003,35 +3009,97 @@ from circusvoip_sc_ocr import (
 # plus longtemps.
 VPROX_HYSTERESIS_S = 8.0
 
-# Le flag _minus_was_restored est lu par la boucle pour savoir si la
-# detection visuelle de tirets a corrige une lecture (auquel cas le
-# filtre sign-flip est court-circuite). Il est defini dans sc_ocr
-# (mis a jour par _restore_minus_signs).
 import circusvoip_sc_ocr as _sco_mod
 
-# Brancher le logger de sc_ocr sur notre _dbg_log pour que les messages
-# [OCR INIT], [COORDS], [SIGN MEMORY], etc. apparaissent dans le fichier
-# de log unifie (au lieu de partir dans le lambda silencieux par defaut).
+# Messages du parseur ([NOMS], [ZONE MEMO]...) dans le journal unifie.
 try:
     _sco_mod.set_logger(_dbg_log)
 except Exception:
     pass
 
-# Brancher aussi le hook de metriques systeme : les appels BASELINE et
-# POST-OCR autour de l'init EasyOCR amorcent psutil et donnent un point
-# de comparaison de la conso CPU/RAM/VRAM avant/apres init OCR. Sans ce
-# branchement, le 1er [METRICS] de la boucle stats (T+30s) afficherait
-# CPU=0% car l'amorcage paresseux et la 1ere mesure se feraient dans le
-# meme appel a quelques ms d'ecart (fenetre cpu_percent trop courte).
-try:
-    _sco_mod.set_log_system_metrics(_log_system_metrics)
-except Exception:
-    pass
 
-# Proxy d'acces : la lecture directe de _sco_mod._minus_was_restored
-# fonctionne parce que c'est une variable de module simple.
-def _get_minus_was_restored():
-    return getattr(_sco_mod, "_minus_was_restored", False)
+# ---------------------------------------------
+#  Service OCR
+# ---------------------------------------------
+
+_service_ocr_instance = None
+_service_ocr_verrou = threading.Lock()
+
+
+def _service_ocr():
+    """Le lien avec le service OCR, cree et demarre au premier appel.
+
+    Partage par la boucle de position et l'app Urgence : un seul
+    abonnement par client."""
+    global _service_ocr_instance
+    with _service_ocr_verrou:
+        if _service_ocr_instance is None:
+            import circusvoip_ocr_service as _svc
+            _service_ocr_instance = _svc.ServiceOcr(journal=_dbg_log)
+            _service_ocr_instance.start()
+        return _service_ocr_instance
+
+
+def arreter_service_ocr():
+    """A la fermeture du client : se desabonne. Le service s'arrete seul
+    60 s plus tard s'il n'a plus d'abonne."""
+    o = _service_ocr_instance
+    if o is not None:
+        try:
+            o.stop()
+        except Exception:
+            pass
+
+
+def _position_de_lecture(etat, lecture):
+    """Position tiree d'une lecture du service, ou None.
+
+    x, y, z viennent du service, deja valides. Avec Circus OCR, les champs
+    de zone sont recalcules par notre parseur sur le texte lu : container_id
+    et zone restent ceux qu'enverrait un joueur sous EasyOCR, et une ligne
+    que notre parseur refuse (menu, SolarSystem) est ecartee comme avant.
+    Le service EasyOCR rend deja la sortie de ce parseur."""
+    if etat != "detected" or not isinstance(lecture, dict):
+        return None
+    parsed = lecture.get("parsed")
+    if (not isinstance(parsed, dict)
+            or any(parsed.get(k) is None for k in ("x", "y", "z"))):
+        return None
+    pos = dict(parsed)
+    texte = lecture.get("text")
+    if texte and not _service_ocr().est_easyocr():
+        try:
+            mien = parse_coords(texte)
+        except Exception:
+            mien = None
+        if not mien:
+            return None
+        pos.update({k: v for k, v in mien.items() if k not in ("x", "y", "z")})
+    return pos
+
+
+def _copier_zone_du_service(ocr):
+    """Recopie dans state.zone_coords le rectangle de la ligne que lit le
+    service. Le masque DisplayInfo et le scan du casque s'y referent ; c'est
+    le service qui sait ou il lit."""
+    try:
+        rects = ocr.rectangles()
+    except Exception:
+        rects = None
+    if not rects:
+        return
+    r = next((x for x in rects if isinstance(x, dict) and x.get("id") == "line-1"),
+             rects[0])
+    try:
+        zone = {k: int(r[k]) for k in ("left", "top", "width", "height")}
+    except (KeyError, TypeError, ValueError):
+        return
+    ancienne = state.zone_coords or {}
+    zone["gamma"] = ancienne.get("gamma", 0.5)
+    if any(ancienne.get(k) != zone[k] for k in ("left", "top", "width", "height")):
+        state.zone_coords = zone
+        _dbg_log(f"[OCR SERVICE] zone lue par le service : {zone['width']}x"
+                 f"{zone['height']} a ({zone['left']},{zone['top']})")
 
 
 # ---------------------------------------------
@@ -3045,112 +3113,55 @@ _ocr_last_tick = 0.0
 
 def _ocr_watchdog_loop(ui: "ClientUI", restart_callback=None):
     """
-    Surveille que la boucle OCR continue de tourner.
+    Surveille la boucle de position et la relance si elle s'arrete.
 
-    Si aucune iteration n'a eu lieu pendant WATCHDOG_TIMEOUT secondes alors
-    que la boucle OCR est censee etre active (zone configuree, session
-    demarree), on logue un warning. Si l'inactivite depasse RESTART_TIMEOUT
-    et qu'un restart_callback est fourni, on le declenche pour respawner
-    le thread OCR.
-
-    Raison d'etre : capturer les crashs silencieux du thread OCR qui NE SONT
-    PAS des exceptions Python et donc echappent a _ocr_loop's try/except.
-    Exemples :
-      - Segfault natif dans torch/CUDA/easyocr (tue le thread sans exception)
-      - Freeze GPU (driver NVIDIA timeout, OOM CUDA non-reporte)
-      - Deadlock sur un lock interne (rare mais possible)
-
-    Observe : tester A (4K 16:9), session 22/04/2026 ~22:25, l'OCR s'arrete sans
-    [OCR LOOP CRASH] dans le log. Le watchdog aurait permis de dater l'arret.
-
-    MAJ 06/05/2026 : tester B (2K 21:9 ultrawide), session 17:46:24, freeze
-    silencieux de l'OCR pendant 3 minutes (jusqu'a ce que le joueur quitte
-    et relance le client). Le watchdog detectait bien (16.8s) mais ne
-    redemarrait pas. Ajout du restart_callback pour respawner le thread OCR
-    apres RESTART_TIMEOUT secondes d'inactivite confirmee. Cooldown
-    RESTART_COOLDOWN entre 2 tentatives pour eviter le boucle infinie de
-    redemarrage si le hardware est fondamentalement instable.
+    [0.5] La boucle ne fait plus que des requetes locales au service OCR :
+    un gel d'EasyOCR ou de CUDA reste dans le service, qui se termine seul
+    et que circusvoip_ocr_service relance. Ce chien de garde ne couvre donc
+    plus que la boucle elle-meme : une exception Python la termine
+    (journalisee par _ocr_loop), et sans lui la position ne partirait plus
+    jusqu'au redemarrage du client. La relance du son apres un gel OCR est
+    retiree : le gel ne bloque plus ce processus.
     """
     WATCHDOG_TIMEOUT = 15.0   # log un warning apres 15s sans tick
-    RESTART_TIMEOUT  = 30.0   # tente un respawn apres 30s sans tick
-    RESTART_COOLDOWN = 60.0   # min entre 2 tentatives de respawn
+    RESTART_TIMEOUT  = 30.0   # relance apres 30s sans tick
+    RESTART_COOLDOWN = 60.0   # min entre 2 relances
     CHECK_INTERVAL   = 5.0    # frequence de verification
-    # Etat interne pour ne logger qu'une seule fois par episode d'inactivite
-    # (au passage actif -> inactif), pas en continu tant que l'OCR est mort.
     already_warned   = False
-    last_restart_ts  = 0.0    # monotonic du dernier respawn declenche
+    last_restart_ts  = 0.0
 
     try:
         while True:
             time.sleep(CHECK_INTERVAL)
-
-            # Si la zone OCR n'est pas configuree, la boucle OCR ne tick pas
-            # volontairement (elle attend en sleep(3) ligne par ligne).
-            # Dans ce cas on ne peut pas considerer ca comme un probleme.
-            if not state.zone_coords:
-                already_warned = False
-                continue
-
-            # Si _ocr_last_tick est encore 0, la boucle n'a pas encore demarre
-            # (thread lance mais en sleep(1) initial). Ignorer.
+            # Boucle pas encore demarree (sleep initial) : rien a surveiller.
             if _ocr_last_tick <= 0:
                 continue
-
             silence = time.monotonic() - _ocr_last_tick
-
             if silence > WATCHDOG_TIMEOUT:
                 if not already_warned:
                     _dbg_log(
-                        f"[OCR WATCHDOG] Aucune activite OCR depuis {silence:.1f}s "
-                        f"(seuil={WATCHDOG_TIMEOUT}s). Le thread OCR est probablement "
-                        f"fige (crash natif torch/CUDA, freeze GPU, ou deadlock). "
-                        f"Aucune exception Python capturee -> crash silencieux."
+                        f"[OCR WATCHDOG] Aucune activite de la boucle de position "
+                        f"depuis {silence:.1f}s (seuil={WATCHDOG_TIMEOUT}s)."
                     )
                     already_warned = True
-                # Si le silence depasse RESTART_TIMEOUT et qu'on a un callback
-                # de respawn ET que le cooldown est ecoule depuis le dernier
-                # respawn -> on tente de relancer le thread OCR.
                 if (silence > RESTART_TIMEOUT
                         and restart_callback is not None
                         and (time.monotonic() - last_restart_ts) > RESTART_COOLDOWN):
                     _dbg_log(
                         f"[OCR WATCHDOG] Silence > {RESTART_TIMEOUT}s, "
-                        f"tentative de respawn du thread OCR..."
+                        f"relance de la boucle de position..."
                     )
                     try:
                         restart_callback()
                         last_restart_ts = time.monotonic()
-                        _dbg_log("[OCR WATCHDOG] Respawn OCR demande au client.")
+                        _dbg_log("[OCR WATCHDOG] Relance demandee au client.")
                     except Exception as _e:
-                        _dbg_log(f"[OCR WATCHDOG] Respawn echoue : {_e}")
-                # Continuer a checker : si l'OCR repart, on le note aussi
-            else:
-                if already_warned:
-                    _dbg_log(
-                        f"[OCR WATCHDOG] OCR a repris (silence etait {silence:.1f}s)"
-                    )
-                    already_warned = False
-                    # Le gel OCR (gel CUDA typiquement) bloque aussi les
-                    # callbacks sounddevice : apres la reprise, l'audio est
-                    # souvent figee. On declenche une relance des streams
-                    # 2s apres pour laisser le systeme se stabiliser.
-                    # Solution retenue (vs watchdog audio independant) car
-                    # elle evite les faux positifs : un utilisateur qui mute
-                    # son micro aurait declenche un watchdog independant, ici
-                    # on relance uniquement apres un evenement OCR confirme.
-                    def _delayed_audio_restart():
-                        time.sleep(2.0)
-                        if state.audio_io is not None:
-                            try:
-                                restarted = state.audio_io.restart_streams()
-                                if restarted:
-                                    _dbg_log(
-                                        f"[AUDIO RECOVERY] streams relances apres gel OCR : "
-                                        f"{', '.join(restarted)}"
-                                    )
-                            except Exception as e:
-                                _dbg_log(f"[AUDIO RECOVERY] erreur : {e}")
-                    threading.Thread(target=_delayed_audio_restart, daemon=True).start()
+                        _dbg_log(f"[OCR WATCHDOG] Relance echouee : {_e}")
+            elif already_warned:
+                _dbg_log(
+                    f"[OCR WATCHDOG] La boucle a repris (silence etait {silence:.1f}s)"
+                )
+                already_warned = False
     except Exception as e:
         import traceback
         tb_str = traceback.format_exc()
@@ -3173,22 +3184,6 @@ def _ocr_watchdog_loop(ui: "ClientUI", restart_callback=None):
 # tolerer les variations, mais assez court pour couper rapidement quand un
 # joueur disparait reellement.
 POS_STALE_TIMEOUT = 10.0
-
-# Intervalle minimum entre 2 logs [SIGN MEMORY APPLY] identiques. Quand l'OCR
-# rate le '-' d'un axe en boucle (cas typique : Pyro avec petit HUD ou tester B
-# 2K 21:9 ultrawide), la memoire de signe corrige correctement chaque frame
-# mais loggue chaque correction. Sur 5 minutes ca remplit le log debug avec
-# 300+ messages identiques. Avec ce dedup : log la 1ere occurrence d'une
-# valeur de correction, puis re-log seulement toutes les N secondes si elle
-# continue. Une nouvelle valeur est loggee immediatement (cle de dedup
-# differente), donc on garde la reactivite en debug.
-SIGN_APPLY_LOG_INTERVAL = 30.0
-
-# Etat interne de dedup pour les logs SIGN MEMORY APPLY.
-# Cle = signature des corrections (axe+valeur arrondie), valeur = monotonic ts
-# du dernier log. Ce dict croit doucement (1 entree par signature unique),
-# bornee en pratique par le nombre de containers x axes : negligeable.
-_sign_apply_log_state: dict[str, float] = {}
 
 
 def _volume_safety_loop(ui: "ClientUI"):
@@ -3300,203 +3295,112 @@ def _ocr_loop(ui: "ClientUI"):
             pass
 
 def _ocr_loop_inner(ui: "ClientUI"):
+    """Boucle de position (0.5) : lit le service OCR et applique les filtres
+    qui servent quel que soit le moteur.
+
+    La lecture de l'ecran se fait dans un processus a part : le service
+    EasyOCR de CircusVOIP, ou plus tard Circus OCR de firesstones. Tout ce
+    qui n'existait que pour EasyOCR -- memoire et vote de signe, cadence qui
+    menage le GPU, vidage de la VRAM -- est parti avec la lecture, dans le
+    service. Restent ici les filtres de plausibilite (saut d'axe, saut de
+    500 m, CID SIMILAIRE, ZONE COLLANTE), les distances, les volumes et
+    l'envoi au serveur.
+
+    lire() ne rend des lignes que pour une capture NOUVELLE : un tour sans
+    nouveaute n'est pas une lecture vide.
+    """
+    global _ocr_last_tick
     time.sleep(1)
+    ocr = _service_ocr()
     last_pos     = None
     MAX_JUMP     = 500
     reject_count = 0
     _pending_pos = None
 
-    # Compteur de sign-flips consecutifs : si on en a plusieurs d'affilee
-    # vers la meme valeur (signe oppose a last_pos mais identique entre eux),
-    # c'est que c'est last_pos qui etait faux. On bascule au bout de N.
-    # Voir bug du Perseus : tu es a y=+30 reel, OCR ajoute parfois un '-'
-    # parasite -> last_pos="(-30)" -> tous les retours a "y=+30" rejetes.
-    # Le vote permet de re-basculer vers la vraie valeur.
-    _sign_flip_pending     = None  # pos candidate pour bascule
-    _sign_flip_consec      = 0     # nb de sign-flips consecutifs identiques
-    SIGN_FLIP_VOTE_TARGET  = 3     # nb de votes avant bascule
+    # Convergence du filtre de saut d'axe (AXIS_MAX_JUMP). Sans elle, si
+    # last_pos est faux, toutes les lectures justes suivantes seraient
+    # rejetees (Skywat, 07/05/2026).
+    _axis_jump_pending     = None
+    _axis_jump_consec      = 0
+    AXIS_JUMP_CONVERGE_TARGET = 3
+    AXIS_JUMP_CONVERGE_MAX_M  = 50.0
 
-    # Mecanisme de convergence du filtre AXIS_MAX_JUMP. Sans ca, le filtre
-    # peut bloquer indefiniment si last_pos est faux (ex : parsing OCR
-    # foireux + sign memory inversee a tort, observe sur Skywat 07/05/2026
-    # qui est reste 1 minute avec position figee fausse car tous les retours
-    # corrects depassaient AXIS_MAX_JUMP=35m).
-    # Logique : si AXIS_JUMP_CONVERGE_TARGET frames consecutives convergent
-    # vers une nouvelle zone (proches entre elles, < AXIS_JUMP_CONVERGE_MAX_M),
-    # on bascule sur cette zone, on accepte que last_pos etait faux.
-    _axis_jump_pending     = None  # pos candidate pour bascule
-    _axis_jump_consec      = 0     # nb de frames convergentes consecutives
-    AXIS_JUMP_CONVERGE_TARGET = 3  # nb de frames cohérentes avant bascule
-    AXIS_JUMP_CONVERGE_MAX_M  = 50.0  # distance max entre frames pour considerer "coherent"
-
-    # Detection SC ferme : si pas de parse OK depuis 60s, on notifie le serveur
-    # Mais uniquement si on a DEJA eu une position valide (sinon le joueur
-    # vient juste de lancer SC et est encore au menu/chargement)
+    # Detection SC ferme : plus de HUD lu depuis 60 s, apres une premiere
+    # position. Une lecture ecartee par le service (etat detected, parsed
+    # null) compte comme HUD lu, comme une lecture rejetee par les filtres
+    # comptait dans la boucle du build 80.
     SC_OFFLINE_TIMEOUT = 60.0
     last_parse_ok_time = time.time()
-    sc_online          = True   # on considere SC actif au demarrage
-    has_ever_had_pos   = False  # True apres la 1ere position valide
+    sc_online          = True
+    has_ever_had_pos   = False
 
-    # Stats : comptage reel des lectures OCR
+    # Stats : captures nouvelles recues du service
     stats_t0       = time.time()
-    stats_tried    = 0    # lectures tentees
-    stats_parsed   = 0    # lectures avec position valide
-    stats_rejected = 0    # rejetees par MAX_JUMP
-    stats_cid_similar = 0 # corrections de container_id par _are_containers_similar
-                          # (chiffres OCR confondus type 3 vs 8 sur l'id numerique)
+    stats_tried    = 0    # captures nouvelles
+    stats_parsed   = 0    # captures avec une position
+    stats_rejected = 0    # rejetees par les filtres de saut
+    stats_cid_similar = 0 # corrections de container_id (CID SIMILAIRE, ZONE COLLANTE)
 
     # === Stats debug crackling (ajout 25/05/2026) ===
-    # Snapshots des compteurs audio pour calculer les deltas sur 30s.
-    # Le log [AUDIO STATS] est emis dans la meme boucle que [STATS XXs]
-    # et [METRICS] (cadence STATS_PERIOD_S = 30s).
     prev_audio_send_total   = 0
     prev_audio_send_dropped = 0
     prev_audio_frames_dropped_rx: dict = {}   # {sender: prev_count}
     prev_audio_underruns: dict           = {}   # {sender: prev_count}
     prev_audio_truncations: dict         = {}   # {sender: prev_count}
     prev_audio_silence_impl: dict        = {}   # {sender: prev_count}
-    # v0.2 (optim perf) : cleanup VRAM CUDA garde sa cadence propre (30s)
-    # decouplee de la cadence des stats (qui peut etre raccourcie en phase
-    # d'optim). Sans ce decouplage, raccourcir stats provoquerait des
-    # empty_cache() plus frequents = des micro-pauses GPU inutiles.
-    vram_cleanup_t0 = time.time()
 
-    # Backoff CPU hors-jeu :
-    # - Quand SC n'est pas en jeu (launcher, login, menu charge mais hors session),
-    #   l'OCR tournait en continu a ~15 tentatives/s sans rien trouver, consommant
-    #   ~45% CPU pour rien. On detecte 2 etats :
-    #   1) SC explicitement absent (state.sc_running = False, mis a jour par le
-    #      tail gamelog) -> sleep long (2s) entre chaque tentative
-    #   2) SC actif mais OCR ne trouve rien depuis N tentatives consecutives
-    #      (loading screen, transitions, menu cargaison/map ouvertes en
-    #      surimpression) -> sleep progressif jusqu'a 500ms entre tentatives
-    # Des qu'un parse reussit, le compteur est reset et la cadence reprend sans
-    # delai (~4/s en jeu standard).
-    SC_OFFLINE_SLEEP_S       = 2.0   # sleep entre tentatives si SC pas lance
-    OCR_EMPTY_BACKOFF_STAGES = (
-        # (nb de vides consecutifs, sleep en secondes)
-        (10,  0.1),   # apres 10 vides : 100ms entre frames (cadence ~10/s -> ~6/s)
-        (30,  0.3),   # apres 30 vides : 300ms (~3/s)
-        (60,  0.5),   # apres 60 vides : 500ms (~2/s)
-    )
-    consecutive_empty = 0  # nb de tentatives consecutives sans parse OK
+    # Interrogation du service : une requete locale coute ~1 ms, et 100 ms
+    # n'ajoutent pas plus d'un dixieme de seconde au delai de la position.
+    POLL_S = 0.1
+    # Rythme d'ENVOI au serveur, repris de la cadence de lecture du build 80
+    # (0,35 s, 0,5 s a l'arret). Sans effet avec le service EasyOCR, qui ne
+    # lit pas plus vite ; avec Circus OCR, qui peut lire bien plus vite si un
+    # autre outil le demande, il evite de charger le serveur.
+    OCR_TARGET_PERIOD_S  = 0.35
+    OCR_STABLE_PERIOD_S  = 0.5
+    OCR_STABLE_THRESHOLD = 3
+    OCR_STABLE_ROUND_M   = 1
+    ENVOI_TOLERANCE_S    = 0.05   # la reception est rythmee par POLL_S
+    consecutive_stable   = 0
+    last_stable_key      = None
+    _ocr_current_target_period_s = OCR_TARGET_PERIOD_S
+    dernier_envoi        = 0.0
 
-    # v0.2 (optim perf) : cadence cible de la boucle OCR.
-    # Avant : pas de rate limiter -> sur GPU recent (3060+), la boucle
-    # tournait a 10-20 lectures/s (limite seulement par le temps pipeline
-    # cv2 + EasyOCR GPU). 4 lectures/s etait l'INTENTION (vu les
-    # commentaires "cadence normale ~4/s") mais pas garantie.
-    # Pour de la VoIP positionnelle, 2-3 lectures/s suffisent largement :
-    #  - le joueur ne se teleporte pas (les positions varient lentement)
-    #  - le mixage audio tolere 300-500ms de latence de position sans
-    #    artefact audible
-    #  - la distance au plus proche joueur est recalculee aussi a chaque
-    #    pos recue des AUTRES joueurs (independamment de notre cadence)
-    # Cible : 1 lecture toutes les 350ms = ~2.8 Hz. Si le pipeline OCR
-    # met deja 350ms ou plus, on ne dort pas (cadence naturelle = celle
-    # du pipeline). Sinon on dort la difference pour respecter la cible.
-    # NB : la cadence s'applique aussi hors connexion, car l'UI locale
-    # affiche la position courante / le container meme sans serveur.
-    OCR_TARGET_PERIOD_S = 0.35
-
-    # v0.2 (optim perf) : backoff cadence sur position stable.
-    # Observe en profiling : quand le joueur est immobile, le pipeline OCR
-    # tourne au meme cout que en mouvement (~270ms), mais la conso Circus
-    # est SUPERIEURE (21% vs 5-14%). Hypothese : memcpy synchrones host<->
-    # device CUDA plus frequentes quand l'image OCR ne change pas (cache
-    # CUDA differemment sollicite). On compense en ralentissant la cadence
-    # quand on a confirme l'immobilite (3 lectures identiques consecutives).
-    # Conservateur (-> latence max 500ms) : OK pour la VoIP, le joueur ne
-    # se met pas a courir a 100m/s d'un coup, et 1 lecture rapide suffira
-    # a redetecter le mouvement.
-    OCR_STABLE_THRESHOLD = 3        # nb de lectures identiques avant backoff
-    OCR_STABLE_PERIOD_S = 0.5       # periode quand position confirmee stable
-    # Quel "identique" : on compare container_id + x/y/z arrondis a 1m.
-    # Les oscillations OCR sub-metrique (-84.76m vs -84.77m) ne reveillent
-    # pas le backoff -> on profite bien de l'optim en pratique.
-    OCR_STABLE_ROUND_M = 1
-    consecutive_stable = 0          # nb de lectures consecutives "memes coords"
-    last_stable_key = None          # tuple (cid, x, y, z) de la derniere lecture
-
-    _ocr_last_iter_start = 0.0  # monotonic du debut du tour precedent (0 = pas encore)
-    _ocr_current_target_period_s = OCR_TARGET_PERIOD_S  # peut basculer en stable
+    # Circus OCR ne lit plus quand SC n'est pas au premier plan (alt-tab,
+    # clic sur le telephone). Les autres coupent un joueur sans position
+    # depuis POS_STALE_TIMEOUT (10 s) : on renvoie la derniere.
+    RENVOI_ARRIERE_PLAN_S = 3.0
+    dernier_renvoi = 0.0
+    # Le rectangle de la ligne lue vient du service (masque, casque).
+    ZONE_REFRESH_S = 5.0
+    dernier_zone   = 0.0
 
     while True:
-        # v0.2 (optim perf) : rate limiter cadence cible (dynamique).
-        # On dort le temps restant pour respecter _ocr_current_target_period_s
-        # entre 2 debuts de tour. La periode bascule automatiquement entre
-        # OCR_TARGET_PERIOD_S (mouvement, 350ms) et OCR_STABLE_PERIOD_S (stable,
-        # 500ms) selon consecutive_stable. Independant du chemin pris par le
-        # tour precedent (peu importe les continue / branches dans la boucle).
-        # Si le tour precedent a deja pris plus que la periode cible, on
-        # ne dort pas (le pipeline OCR est deja le bottleneck).
-        if _ocr_last_iter_start > 0.0:
-            _elapsed = time.monotonic() - _ocr_last_iter_start
-            _to_sleep = _ocr_current_target_period_s - _elapsed
-            if _to_sleep > 0:
-                time.sleep(_to_sleep)
-        _ocr_last_iter_start = time.monotonic()
-
-        # Signaler au watchdog qu'on est toujours vivant. A chaque tour, meme
-        # avant le read_coords : si l'OCR freeze pendant un read, le watchdog
-        # verra que _ocr_last_tick n'avance plus et logguera.
-        global _ocr_last_tick
+        time.sleep(POLL_S)
+        # Signaler au chien de garde que la boucle tourne.
         _ocr_last_tick = time.monotonic()
+        _maintenant = _ocr_last_tick
 
-        zone = state.zone_coords
-        if not zone:
-            # Envoyer un ping pour garder la connexion active
-            _ws_send_safe({"type": "ping"})
-            time.sleep(3)
-            continue
+        if _maintenant - dernier_zone >= ZONE_REFRESH_S:
+            dernier_zone = _maintenant
+            _copier_zone_du_service(ocr)
+        # Hors jeu (launcher, menus) : on demande au service de lire moins
+        # souvent, comme le build 80 qui dormait 2 s entre deux lectures.
+        ocr.regler_cadence(3.0 if state.sc_running else 0.5)
 
-        # Backoff CPU si SC n'est pas en jeu : ne pas tourner a fond a vide
-        # pendant le launcher / login / menu principal de SC. state.sc_running
-        # est mis a False par le gamelog tail quand SC ferme ou est au
-        # launcher. On garde quand meme un read_coords periodique : ca permet
-        # de detecter le retour en jeu (apres un nouveau spawn par exemple)
-        # sans attendre que le gamelog tail le signale.
-        if not state.sc_running:
-            time.sleep(SC_OFFLINE_SLEEP_S)
-            # Ping pour garder la WS active malgre l'inactivite OCR.
-            _ws_send_safe({"type": "ping"})
-            # On continue quand meme pour faire un read_coords (qui peut
-            # detecter un retour en jeu via OCR si le gamelog est lent).
-            # consecutive_empty n'est PAS incremente ici : c'est specifique
-            # a "OCR a tente mais rien trouve", pas "OCR pas tente".
-
-        # v0.2 (optim perf) : chrono autour de read_coords() pour mesurer
-        # le temps reel du pipeline OCR (capture + cv2 + EasyOCR + Tesseract
-        # fallback). Le delta est cumule par _profiling_tick_ocr et reporte
-        # toutes les STATS_PERIOD_S dans [PROFILING].
-        _ocr_pipeline_t0 = time.monotonic()
-        pos = read_coords(zone)
-        _profiling_tick_ocr(
-            time.monotonic() - _ocr_pipeline_t0,
-            is_stable_cadence=(_ocr_current_target_period_s == OCR_STABLE_PERIOD_S),
-        )
-        stats_tried += 1
-
-        # Backoff CPU sur OCR vide en serie : si l'OCR ne trouve rien pendant
-        # plusieurs tentatives consecutives (loading screen, menu cargaison
-        # ouverte, transition de zone, etc.), on ralentit progressivement
-        # pour eviter de consommer du CPU/GPU a tourner a 15/s sans rien
-        # trouver. Le sleep est applique ICI (avant le traitement) pour
-        # que le compteur soit reset au premier parse OK suivant : on
-        # remonte alors immediatement en cadence normale (~4/s) sans
-        # rallonger le 1er parse reussi.
-        if pos is None:
-            consecutive_empty += 1
-            # Determiner le sleep selon le stage atteint. On parcourt en
-            # ordre inverse pour trouver le seuil le plus eleve atteint.
-            empty_sleep = 0.0
-            for threshold, sleep_s in reversed(OCR_EMPTY_BACKOFF_STAGES):
-                if consecutive_empty >= threshold:
-                    empty_sleep = sleep_s
-                    break
-            if empty_sleep > 0:
-                time.sleep(empty_sleep)
-        # else : pos OK, le reset a 0 est fait plus bas dans le bloc 'if pos:'.
+        etat, lignes = ocr.lire()
+        pos = None
+        if lignes is not None:
+            stats_tried += 1
+            if etat == "detected":
+                last_parse_ok_time = time.time()
+            pos = _position_de_lecture(etat, lignes.get("line-1"))
+        elif (etat == "waiting-for-game" and state.sc_running and sc_online
+              and last_pos is not None
+              and _maintenant - dernier_renvoi >= RENVOI_ARRIERE_PLAN_S):
+            dernier_renvoi = _maintenant
+            _ws_send_safe({"type": "pos", "pos": last_pos,
+                           "ts_capture": time.time()})
 
         # Detection SC ferme : uniquement si on a DEJA eu une pos valide,
         # sinon on est juste en train de charger SC (menu, login, etc.)
@@ -3671,62 +3575,9 @@ def _ocr_loop_inner(ui: "ClientUI"):
             stats_rejected = 0
             stats_cid_similar = 0
 
-        # Cleanup VRAM CUDA periodique : libere la memoire fragmentee
-        # accumulee par les nombreuses lectures EasyOCR. Sur les petites
-        # cartes (RTX 2060 6GB) qui partagent la VRAM avec Star Citizen,
-        # ca evite les freezes OCR quand SC fait un pic memoire.
-        # Operation legere (~5-10ms) faite toutes les VRAM_CLEANUP_PERIOD_S
-        # (defaut 30s) - cadence decouplee des stats pour ne pas multiplier
-        # les empty_cache() si on raccourcit les stats en phase d'optim.
-        if time.time() - vram_cleanup_t0 >= VRAM_CLEANUP_PERIOD_S:
-            vram_cleanup_t0 = time.time()
-            try:
-                import torch
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-            except Exception:
-                # Pas critique si ca echoue
-                pass
-
         if pos:
             stats_parsed += 1
-            last_parse_ok_time = time.time()
-            has_ever_had_pos   = True  # on considerera sc_offline si plus rien apres ca
-            # Reset du compteur de vides : on a un parse valide, on revient en
-            # cadence normale (le backoff vide sera reactive si on re-enchaine
-            # des frames vides).
-            consecutive_empty = 0
-
-            # ETAPE PROACTIVE : appliquer la memoire de signe avant tout
-            # autre traitement. Si OCR a rate un '-' sur un nombre clair
-            # (|val| >= SIGN_NEAR_ZERO), on force le signe memorise.
-            # Ne corrige PAS les valeurs proches de 0 (oscillations OCR
-            # legitimes ou vrais passages par l'origine).
-            pos, _sign_corrections = _apply_sign_memory(pos)
-            if _sign_corrections:
-                _details = ", ".join(f"{ax}: {old:+.2f} -> {new:+.2f}"
-                                     for ax, old, new in _sign_corrections)
-                # Dedup pour eviter le spam log : si l'OCR rate le '-' sur
-                # un axe en boucle (cas Pyro 07/05/2026 : z=-67.1854km lu
-                # +67189m a chaque frame), on logguait 300+ corrections
-                # identiques en 5 min. Le mecanisme de correction lui-meme
-                # est utile (memoire = bonne valeur, on rattrape l'OCR), mais
-                # le log spam pollue. On agrege par signature (axe+valeur
-                # arrondie) : log la 1ere occurrence et au plus 1 fois toutes
-                # les SIGN_APPLY_LOG_INTERVAL secondes si la serie continue.
-                _dedup_sig = "|".join(
-                    f"{ax}:{round(old)}->{round(new)}"
-                    for ax, old, new in _sign_corrections
-                )
-                _now_mono = time.monotonic()
-                _last_log = _sign_apply_log_state.get(_dedup_sig)
-                # 1ere occurrence (jamais vue) : log immediat. Sinon : log
-                # seulement si l'intervalle minimum est ecoule. Ce sentinel
-                # (None vs 0.0) evite que la 1ere occurrence soit ratee si
-                # time.monotonic() est petit au demarrage du thread.
-                if _last_log is None or (_now_mono - _last_log) >= SIGN_APPLY_LOG_INTERVAL:
-                    _sign_apply_log_state[_dedup_sig] = _now_mono
-                    _dbg_log(f"[SIGN MEMORY APPLY] correction {_details}")
+            has_ever_had_pos = True  # on considerera sc_offline si plus rien apres ca
 
             # SC etait considere offline ? on notifie qu'on est revenu
             if not sc_online:
@@ -3734,170 +3585,6 @@ def _ocr_loop_inner(ui: "ClientUI"):
                 _dbg_log("[SC ONLINE] OCR refonctionne")
                 _ws_send_safe({"type": "sc_online"})
             if last_pos is not None:
-                # 0. Filtre anti-sign-flip : si la nouvelle position est identique
-                #    en valeur absolue a la derniere mais avec des signes differents,
-                #    c'est un artefact OCR (le '-' a ete rate ou ajoute a cause de
-                #    la pollution 2e ligne HUD). On rejette silencieusement.
-                #
-                #    EXCEPTION : si _restore_minus_signs() a explicitement
-                #    detecte et restaure un '-' dans cette lecture, on fait
-                #    confiance a la correction (elle est basee sur scan pixel
-                #    direct, plus fiable qu'EasyOCR sur ce point precis).
-                #    Sinon on aurait un cas pathologique : EasyOCR rate le '-'
-                #    sur N lectures consecutives -> last_pos est positif ->
-                #    quand le tiret est enfin detecte (par scan ou par EasyOCR),
-                #    le sign-flip rejette comme aberration -> on reste bloque
-                #    sur la valeur fausse.
-                if _is_sign_flip(last_pos, pos) and not _get_minus_was_restored():
-                    # Mecanisme de VOTE : si N sign-flips consecutifs vont vers
-                    # la meme nouvelle valeur, c'est que last_pos etait FAUX.
-                    # On bascule alors la reference vers la nouvelle valeur.
-                    #
-                    # Bug Perseus typique : tu es a (0, +30, 4) reel. EasyOCR
-                    # ajoute parfois un '-' parasite -> 1ere lecture (0, -30, 4)
-                    # devient last_pos. Toutes les lectures correctes suivantes
-                    # (0, +30, 4) seront rejetees comme sign-flip. Avec le vote,
-                    # apres 3 (0, +30, 4) consecutifs, on bascule -> (0, +30, 4)
-                    # devient la nouvelle reference.
-                    #
-                    # Critere "meme valeur" : meme container + chaque axe a
-                    # tolerance_flipped pres (5m). _is_sign_flip(last_pos, pos)
-                    # garantit deja la coherence de pos avec lui-meme : il
-                    # suffit de comparer pos avec _sign_flip_pending.
-                    if _sign_flip_pending is not None and not _is_sign_flip(_sign_flip_pending, pos, tolerance_flipped=3.0, tolerance_unflipped=8.0):
-                        # pos ressemble fortement au pending -> meme vote
-                        # (note: si is_sign_flip retourne False entre 2 valeurs
-                        # similaires, c'est qu'elles n'ont pas de flip = sont
-                        # "identiques" en realite)
-                        cid_match = pos.get("container_id") == _sign_flip_pending.get("container_id")
-                        axes_close = all(
-                            abs(pos.get(k, 0) - _sign_flip_pending.get(k, 0)) < 3.0
-                            for k in ("x", "y", "z")
-                        )
-                        if cid_match and axes_close:
-                            _sign_flip_consec += 1
-                        else:
-                            _sign_flip_pending = pos
-                            _sign_flip_consec = 1
-                    else:
-                        _sign_flip_pending = pos
-                        _sign_flip_consec = 1
-
-                    if _sign_flip_consec >= SIGN_FLIP_VOTE_TARGET:
-                        # On a vu N fois la meme nouvelle valeur -> bascule
-                        _dbg_log(
-                            f"[SIGN FLIP BASCULE] apres {_sign_flip_consec} votes consecutifs, "
-                            f"on accepte : last={last_pos.get('x')},{last_pos.get('y')},{last_pos.get('z')} "
-                            f"-> nouveau={pos.get('x')},{pos.get('y')},{pos.get('z')}"
-                        )
-                        # Vote a bascule = la memoire de signe etait fausse.
-                        # On la FORCE a coller a la nouvelle realite. Sinon
-                        # _apply_sign_memory continuerait a re-corriger les
-                        # lectures futures vers l'ancien signe -> boucle.
-                        _cid = pos.get("container_id")
-                        if _cid:
-                            # IMPORTANT : ces 3 dicts sont definis dans
-                            # circusvoip_sc_ocr.py (variables module). On y
-                            # accede via le proxy _sco_mod, pas par nom direct,
-                            # sinon NameError au runtime (les variables ne
-                            # sont pas importees explicitement dans le namespace
-                            # du core). Bug observe le 08/05/2026 (Vanguard
-                            # Hoplite) : crash thread OCR a la 1ere bascule
-                            # de vote, watchdog respawn 30s plus tard.
-                            _mem = _sco_mod._sign_memory_per_container.setdefault(_cid, {})
-                            for _ax in ("x", "y", "z"):
-                                _v = pos.get(_ax)
-                                if _v is not None and abs(_v) >= _sco_mod.SIGN_NEAR_ZERO:
-                                    _mem[_ax] = -1 if _v < 0 else +1
-                                # Reset le streak pour cet axe : la memoire
-                                # vient d'etre re-validee par bascule de vote
-                                _sco_mod._sign_correction_streak.pop((_cid, _ax), None)
-                                _sco_mod._sign_correction_history.pop((_cid, _ax), None)
-                            _dbg_log(f"[SIGN MEMORY UPDATE] memoire mise a jour suite au vote pour {_cid}")
-                        _sign_flip_pending = None
-                        _sign_flip_consec = 0
-                        # Bypasser aussi le filtre AXIS JUMP ci-dessous
-                        sign_flip_accepted_via_vote = True
-                    else:
-                        _dbg_log(f"[SIGN FLIP IGNORE] last={last_pos.get('x')},{last_pos.get('y')},{last_pos.get('z')} "
-                                 f"nouveau={pos.get('x')},{pos.get('y')},{pos.get('z')} "
-                                 f"(vote {_sign_flip_consec}/{SIGN_FLIP_VOTE_TARGET})")
-                        stats_rejected += 1
-                        time.sleep(0.05)
-                        continue
-                else:
-                    # Pas un sign-flip : reset le compteur de vote
-                    _sign_flip_pending = None
-                    _sign_flip_consec = 0
-                    sign_flip_accepted_via_vote = False
-                # Si SIGN FLIP est ACCEPTE, on bypass aussi le filtre AXIS JUMP
-                # ci-dessous : la nouvelle valeur (signe corrige par detection
-                # visuelle de tiret OU vote sur lectures repetees) est PLUS fiable
-                # que last_pos. Sans ce bypass, le saut de signe (-417 -> +417 =
-                # dx=835m) declenche AXIS JUMP et rejette la correction, on reste
-                # bloque sur l'ancien signe.
-                sign_flip_accepted = sign_flip_accepted_via_vote  # init avec le vote
-                if _is_sign_flip(last_pos, pos) and _get_minus_was_restored():
-                    # Bug fix 1080p (Option 4) : avant d'accepter le bypass,
-                    # verifier que la mémoire de signe ne contredit pas la
-                    # nouvelle valeur sur un axe stable a grande magnitude.
-                    # Cas observe en 1080p : EasyOCR rate parfois le `-` sur
-                    # un axe (ex: z=+114 au lieu de -114), mais detecte le `-`
-                    # d'un autre axe (ex: x=-3.5). Le scan visuel de tiret
-                    # leve _minus_was_restored=True (sur l'axe correct), mais
-                    # _is_sign_flip est True a cause de l'axe foireux (z).
-                    # Resultat : SIGN FLIP ACCEPT bascule sur la mauvaise pos.
-                    #
-                    # Garde : si la memoire de signe a un streak >= 5 sur un
-                    # axe avec |val| >= 50m (donc memoire tres fiable, ce
-                    # n'est pas une oscillation pres de zero), et que la
-                    # nouvelle position contredit cette memoire sur cet axe,
-                    # on n'accepte PAS le bypass. La frame sera evaluee par
-                    # AXIS JUMP IGNORE ci-dessous (qui la rejettera car le
-                    # saut de signe est >= 100m sur cet axe), et SIGN MEMORY
-                    # APPLY corrigera la prochaine frame correcte.
-                    cid = pos.get("container_id")
-                    contradicts_stable_memory = False
-                    if cid:
-                        try:
-                            mem = _sco_mod._sign_memory_per_container.get(cid, {})
-                            for axis in ("x", "y", "z"):
-                                memorized_sign = mem.get(axis)
-                                if memorized_sign is None or memorized_sign == 0:
-                                    continue
-                                streak = _sco_mod._sign_correction_streak.get(
-                                    (cid, axis), 0
-                                )
-                                if streak < _sco_mod.SIGN_RESTORE_TRUST_MIN_STREAK:
-                                    continue
-                                val_new = pos.get(axis, 0) or 0
-                                # Magnitude elevee uniquement (>= 50m), pour
-                                # eviter les faux positifs sur les axes pres
-                                # de l'origine ou le signe oscille naturellement.
-                                if abs(val_new) < 50.0:
-                                    continue
-                                current_sign = -1 if val_new < 0 else +1
-                                if current_sign != memorized_sign:
-                                    contradicts_stable_memory = True
-                                    _dbg_log(
-                                        f"[SIGN FLIP REJECT] sign-flip detecte "
-                                        f"mais memoire stable contredit sur {axis} "
-                                        f"(streak={streak}, val={val_new}, "
-                                        f"memorized={memorized_sign}). "
-                                        f"On NE bascule PAS, AXIS JUMP / SIGN MEMORY "
-                                        f"prendront le relais."
-                                    )
-                                    break
-                        except Exception:
-                            contradicts_stable_memory = False
-                    if not contradicts_stable_memory:
-                        _dbg_log(
-                            f"[SIGN FLIP ACCEPT] tiret restaure visuellement, "
-                            f"on bascule : last={last_pos.get('x')},{last_pos.get('y')} "
-                            f"-> nouveau={pos.get('x')},{pos.get('y')}"
-                        )
-                        sign_flip_accepted = True
-
                 # 0a. Filtre anti-aberration axe-par-axe : si un seul axe explose
                 #     (>50m de diff, impossible physiquement pour un joueur a pied),
                 #     c'est un bug de parsing OCR (ex: "7.74m" lu "774m", "0.97m" lu
@@ -3908,10 +3595,10 @@ def _ocr_loop_inner(ui: "ClientUI"):
                 #     Seuil : 35m > vitesse max joueur (~10m/s) * intervalle typique (~0.5s)
                 #     avec marge x7. Un vrai deplacement a pied depasse rarement 20m
                 #     entre 2 lectures OCR a cadence ~2-5/s.
-                #     EXCEPTION : si SIGN FLIP ACCEPT vient d'etre log, on bypass
-                #     (le saut est legitime, c'est une correction de signe).
-                if (not sign_flip_accepted
-                    and pos.get("container_id") == last_pos.get("container_id")
+                #     [0.5] Les cas de signe (vote, tiret restaure, saut qui
+                #     n'est qu'un signe retourne) sont traites avant, dans le
+                #     service OCR : il n'envoie plus ces lectures.
+                if (pos.get("container_id") == last_pos.get("container_id")
                     and last_pos.get("container_id") is not None):
                     dx = abs((pos.get("x") or 0) - (last_pos.get("x") or 0))
                     dy = abs((pos.get("y") or 0) - (last_pos.get("y") or 0))
@@ -3944,53 +3631,9 @@ def _ocr_loop_inner(ui: "ClientUI"):
                             if d_to_pending < AXIS_JUMP_CONVERGE_MAX_M:
                                 _axis_jump_consec += 1
                                 if _axis_jump_consec >= AXIS_JUMP_CONVERGE_TARGET:
-                                    # Bug fix 1080p : avant de basculer, verifier
-                                    # que la "nouvelle zone" n'est pas juste un
-                                    # sign-flip de last_pos (memes valeurs absolues
-                                    # avec un signe different sur 1+ axes). Cas
-                                    # typique en 1080p ou EasyOCR rate parfois
-                                    # le meme `-` sur 3 frames consecutives ->
-                                    # avant ce garde, on basculait sur la fausse
-                                    # position (z=+114 au lieu de -114) et le
-                                    # SIGN FLIP ACCEPT devait corriger apres coup.
-                                    # On n'utilise PAS _is_sign_flip ici car il
-                                    # exige meme container_id, ce qui est deja le
-                                    # cas dans cette branche, mais on veut une
-                                    # logique plus simple : valeurs absolues
-                                    # similaires + signe oppose sur >= 1 axe.
-                                    is_sign_flip_candidate = False
-                                    try:
-                                        for axis in ("x", "y", "z"):
-                                            va = last_pos.get(axis, 0) or 0
-                                            vb = pos.get(axis, 0) or 0
-                                            # Signe oppose et |val| similaire (tolerance 5m)
-                                            if (va * vb < 0
-                                                and abs(abs(va) - abs(vb)) < 5.0
-                                                and max(abs(va), abs(vb)) >= 2.0):
-                                                is_sign_flip_candidate = True
-                                                break
-                                    except Exception:
-                                        is_sign_flip_candidate = False
-                                    if is_sign_flip_candidate:
-                                        # Probable sign-flip OCR : NE PAS basculer.
-                                        # On rejette ces 3 frames et on attend une
-                                        # frame "vraie" qui sera detectee soit par
-                                        # SIGN FLIP ACCEPT (visuellement le -),
-                                        # soit par SIGN MEMORY APPLY.
-                                        _dbg_log(
-                                            f"[AXIS JUMP CONVERGE BLOCKED] "
-                                            f"sign-flip detecte vs last_pos, "
-                                            f"on NE bascule PAS. "
-                                            f"last=({last_pos.get('x')},{last_pos.get('y')},{last_pos.get('z')}) "
-                                            f"pending=({pos.get('x')},{pos.get('y')},{pos.get('z')})"
-                                        )
-                                        # Reset le pending : on n'a pas converge
-                                        _axis_jump_pending = None
-                                        _axis_jump_consec  = 0
-                                        # Rejet de la frame courante
-                                        stats_rejected += 1
-                                        time.sleep(0.05)
-                                        continue
+                                    # [0.5] Une convergence vers un simple signe
+                                    # retourne (AXIS JUMP CONVERGE BLOCKED) est
+                                    # ecartee en amont, dans le service OCR.
                                     # Convergence legitime : on bascule sur la nouvelle zone
                                     _dbg_log(
                                         f"[AXIS JUMP CONVERGE] {AXIS_JUMP_CONVERGE_TARGET} "
@@ -4144,7 +3787,7 @@ def _ocr_loop_inner(ui: "ClientUI"):
                     profil = None
                 state.audio_io.set_echo_profile(profil)
 
-            for name, info in state.players.items():
+            for name, info in list(state.players.items()):
                 if info.get("pos"):
                     # Check container_id : si on est dans un container different
                     # de l'autre joueur (ex: moi dans hangar, lui dans tram),
@@ -4232,7 +3875,7 @@ def _ocr_loop_inner(ui: "ClientUI"):
             # Appliquer le volume audio pour chaque joueur selon sa distance
             if state.audio_io is not None:
                 now_mono = time.monotonic()
-                for name, info in state.players.items():
+                for name, info in list(state.players.items()):
                     # Si le joueur est actuellement en radio (trame radio recue
                     # il y a moins de 1s), ne PAS ecraser son volume - laisser la
                     # reception audio gerer (volume 1.0 pendant radio).
@@ -4281,17 +3924,23 @@ def _ocr_loop_inner(ui: "ClientUI"):
 
             if state.players:
                 min_dist = min(
-                    (info["dist"] for info in state.players.values() if info.get("dist") is not None),
+                    (info["dist"] for info in list(state.players.values()) if info.get("dist") is not None),
                     default=None
                 )
                 if min_dist is not None:
                     ui.update_min_dist(min_dist)
 
-            _ws_send_safe({
-                "type": "pos",
-                "pos": pos,
-                "ts_capture": time.time(),  # timestamp Unix pour mesurer latence
-            })
+            # [0.5] Envoi plafonne au rythme de lecture du build 80 : 0,35 s,
+            # 0,5 s a l'arret (bloc de cadence plus bas).
+            _maintenant = time.monotonic()
+            if (_maintenant - dernier_envoi
+                    >= _ocr_current_target_period_s - ENVOI_TOLERANCE_S):
+                dernier_envoi = _maintenant
+                _ws_send_safe({
+                    "type": "pos",
+                    "pos": pos,
+                    "ts_capture": time.time(),  # timestamp Unix pour mesurer latence
+                })
 
             # CircusPhone D4b : si MON HP est actif, recalculer la liste
             # des voisins ≤5m et l'envoyer au serveur si elle a change
@@ -4306,6 +3955,7 @@ def _ocr_loop_inner(ui: "ClientUI"):
                 pass
 
             # v0.2 (optim perf) : detection position stable -> bascule cadence.
+            # [0.5] Cette cadence regle desormais l'ENVOI au serveur.
             # On compare la position courante (arrondie a OCR_STABLE_ROUND_M
             # metres) avec la precedente. Si identiques sur OCR_STABLE_THRESHOLD
             # lectures consecutives, on passe en cadence "stable" (plus lente).

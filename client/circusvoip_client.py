@@ -4,14 +4,14 @@ CircusVOIP - Client (port PySide6)
 
 Client CircusVOIP basé sur Qt (PySide6). Délègue la logique métier
 à `circusvoip_core` (réseau, audio, helmet, gamelog, OCR loop, radio
-PTT) et le pipeline OCR à `circusvoip_sc_ocr` (capture mss + EasyOCR
-+ parsing tolérant aux erreurs OCR).
+PTT). La lecture de l'écran se fait dans le service OCR (0.5,
+`circusvoip_ocr_service`) ; `circusvoip_sc_ocr` sert au parsing.
 
 Fonctionnalités :
   - Connexion serveur (port 8888) + table joueurs avec distances
   - Audio I/O (devices, gain, gate, mute, VU-mètre)
   - OCR Star Citizen + proximity audio (port 8889)
-  - Calibration zone OCR (auto/manuelle, multi-écran)
+  - Calibration zone OCR (service EasyOCR seulement)
   - Helmet detection + Game.log auto-switch (suit la version SC active)
   - Radio PTT (canal + profil) + Mode RP
   - Overlays floating (mutes/channel/prox_range) avec drag/resize
@@ -118,8 +118,6 @@ _REQUIRED_PACKAGES = [
     ("numpy",        "numpy"),
     ("mss",          "mss"),
     ("cv2",          "opencv-python"),
-    ("easyocr",      "easyocr"),
-    ("pytesseract",  "pytesseract"),
     ("sounddevice",  "sounddevice"),
     ("pynput",       "pynput"),
     ("psutil",       "psutil"),
@@ -128,9 +126,15 @@ _REQUIRED_PACKAGES = [
     # package pip s'appelle 'nvidia-ml-py'. Sans ce module, les
     # metriques GPU sont silencieusement skippees mais le client tourne.
     ("pynvml",       "nvidia-ml-py"),
-    # torch est tire automatiquement par easyocr (dependance), pas besoin
-    # de l'inclure explicitement.
 ]
+
+# [0.5] easyocr est le moteur du service OCR de CircusVOIP
+# (circusvoip_ocr_server.py), lance avec ce meme Python ; il tire torch.
+# Inutile quand le launcher fournit Circus OCR (CIRCUS_OCR_URL), et a
+# retirer avec le service EasyOCR. pytesseract est retire : le repli
+# Tesseract etait mort (revue du 28/11, point 7).
+if not os.environ.get("CIRCUS_OCR_URL", "").strip():
+    _REQUIRED_PACKAGES.append(("easyocr", "easyocr"))
 
 
 def _bootstrap_dependencies():
@@ -627,6 +631,7 @@ PHONE_IMG_PREFIX   = "[img]"     # body special : "[img]<fichier>" = bulle image
 # est donc ecrit DANS le corps a la reception. Ce sont des chevrons
 # doubles, absents des claviers courants, pour qu'un joueur ne puisse pas
 # imiter la marque en tapant son texte.
+PHONE_MARQ_PREFIX  = "[marq]"    # [STAR MAP 06/12] marqueur perso partage
 PHONE_GRP_AUTEUR   = "\u00ab"
 PHONE_GRP_FIN      = "\u00bb"
 # Marqueur d'une ANNONCE du serveur dans un corps stocke. Il reste sur
@@ -662,6 +667,24 @@ except Exception as _e_grp:
         print("[GROUPES] Deployer circusvoip_phone_groupes.py.",
               file=_sys_grp.stderr)
         print("=" * 68, file=_sys_grp.stderr, flush=True)
+    except Exception:
+        pass
+
+# [BUILD 81 21/11/2026] Biometrie partagee au canal radio, lue dans la
+# telemetrie locale de Star Citizen (cf. claude/TELEMETRIE_SC.md).
+# Facultatif : sans ce module, l'overlay « biometrie » reste vide et la
+# case des Parametres est grisee ; le reste du client n'en depend pas.
+# _BIO_DISTANTS garde les constantes RECUES des membres du canal (ecrit
+# par le thread reseau, lu par l'overlay : le registre a son verrou).
+try:
+    import circusvoip_telemetrie as _TEL
+    _BIO_DISTANTS = _TEL.RegistreDistants()
+except Exception as _e_tel:
+    _TEL = None
+    _BIO_DISTANTS = None
+    try:
+        print(f"[BIO] module circusvoip_telemetrie absent ({_e_tel!r}) : "
+              f"biometrie desactivee", file=sys.stderr, flush=True)
     except Exception:
         pass
 PHONE_MAX_IMG_B64  = 900_000     # taille max du base64 (frame WS < 1 Mo)
@@ -1855,6 +1878,9 @@ _CORE_MANAGED_CFG_KEYS = frozenset({
     # disparaissait a la fermeture du client. Visible pendant la session,
     # perdu apres relance. Cinquieme occurrence du meme piege.
     "call_history",
+    # [0.5 04/12] Mode sombre du CircusPhone, bascule dans l'app Parametres
+    # en cours de session : meme piege que les cles ci-dessus.
+    "phone_sombre",
 })
 
 
@@ -3242,6 +3268,16 @@ class NetWorker(QObject):
                         pass
             return
 
+        if msg_type == "bio":
+            # [BUILD 81 21/11/2026] Constantes d'un membre de mon canal,
+            # relayees par le serveur (cf. _relayer_bio cote serveur).
+            if _BIO_DISTANTS is not None:
+                try:
+                    _BIO_DISTANTS.recevoir(data)
+                except Exception:
+                    pass
+            return
+
         if msg_type == "helmet":
             # Etat casque d'un autre joueur (utilise par _update_rp_filter).
             try:
@@ -4113,7 +4149,252 @@ class GameLogPathDialog(QDialog):
 # (le config du client1) pour que vous n'ayez pas a tout reconfigurer.
 # Les modifications sont ECRITES dans le meme config.
 
-OVERLAY_CATALOG = ("mutes", "channel", "prox_range")
+OVERLAY_CATALOG = ("mutes", "channel", "prox_range", "biometrie")
+
+
+# ======================================================================
+#  [BUILD 81 21/11/2026] Overlay « biometrie » : membres de mon canal
+# ======================================================================
+# Une ligne par membre du canal radio qui partage sa biometrie :
+#
+#     Pseudo                      72 bpm
+#     ~~~/\~~~~/\~~~~   |#|   87 %
+#
+# Courbe d'electrocardiogramme qui defile au rythme RECU, barre de vie
+# verticale et pourcentage. Pas d'etat « a terre » / « mort » (choix du
+# 21/11) : la jauge suffit ; a 0 % la ligne passe en gris et la courbe
+# s'aplatit.
+# Repris de circusvoip_overlay_biometrie.py (prototype autonome), a une
+# difference pres : les donnees sont lues dans le thread graphique (le
+# registre est interroge par le timer de l'overlay, aucun signal venu d'un
+# autre thread ne touche aux widgets).
+# Son propre joueur n'apparait PAS (choix du 21/11) : l'overlay ne montre
+# que les autres.
+
+def _bio_gauss(x: float, mu: float, sigma: float) -> float:
+    return math.exp(-((x - mu) ** 2) / (2.0 * sigma * sigma))
+
+
+def _bio_forme_ecg(p: float) -> float:
+    """Un battement (P, Q, R, S, T) pour une phase p dans [0, 1)."""
+    return (0.14 * _bio_gauss(p, 0.12, 0.025)
+            - 0.12 * _bio_gauss(p, 0.225, 0.010)
+            + 1.00 * _bio_gauss(p, 0.250, 0.011)
+            - 0.25 * _bio_gauss(p, 0.280, 0.012)
+            + 0.28 * _bio_gauss(p, 0.500, 0.040))
+
+
+class _BioLigne:
+    VITESSE_PX_S = 60.0
+
+    def sans_vie(self) -> bool:
+        return self.vie is not None and self.vie <= 0.0
+
+    def __init__(self, nom: str, w_courbe: int):
+        from collections import deque as _deque
+        self.nom = nom
+        self.vie = None
+        self.bpm = None
+        self.vie_aff = 0.0
+        self.bpm_aff = 60.0
+        self._phase = 0.0
+        self._acc = 0.0
+        self.courbe = _deque([0.0] * w_courbe, maxlen=w_courbe)
+
+    def avancer(self, dt: float, k: float):
+        if self.vie is not None:
+            self.vie_aff += (self.vie - self.vie_aff) * min(1.0, dt * 8.0)
+        if self.bpm is not None and self.bpm > 0:
+            self.bpm_aff += (self.bpm - self.bpm_aff) * min(1.0, dt * 3.0)
+        vitesse = self.VITESSE_PX_S * k
+        self._acc += dt * vitesse
+        n = int(self._acc)
+        self._acc -= n
+        for _ in range(min(n, self.courbe.maxlen)):
+            if self.bpm is None or self.bpm <= 0 or self.sans_vie():
+                self.courbe.append(0.0)
+            else:
+                self._phase = (self._phase
+                               + (self.bpm_aff / 60.0) / vitesse) % 1.0
+                self.courbe.append(_bio_forme_ecg(self._phase))
+
+
+class _BioWidget(QWidget):
+    """Corps de l'overlay « biometrie ». Anime (~30 i/s) seulement quand
+    il y a des lignes ; sans ligne, invisible en jeu (rien n'est peint) et
+    un simple libelle en mode edition pour pouvoir le placer."""
+
+    COL_FOND = QColor(8, 12, 18, 150)
+    COL_TEXTE = QColor(235, 240, 245)
+    COL_DISCRET = QColor(150, 160, 170)
+    COL_COURBE = QColor(80, 235, 130)
+    COL_MORT = QColor(120, 120, 125)
+
+    @staticmethod
+    def facteur(taille: int) -> float:
+        return {1: 0.8, 2: 1.0, 3: 1.25}.get(int(taille), 1.0)
+
+    @classmethod
+    def largeur_pour(cls, taille: int) -> int:
+        return int(250 * cls.facteur(taille))
+
+    def __init__(self, taille: int, edition: bool, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet("background: transparent;")
+        k = self.facteur(taille)
+        self._k = k
+        self._edition = edition
+        self._marge = int(8 * k)
+        self._h_pseudo = int(18 * k)
+        self._h_courbe = int(46 * k)
+        self._h_bloc = self._h_pseudo + self._h_courbe + int(10 * k)
+        self._w_courbe = int(150 * k)
+        self._w_barre = max(8, int(12 * k))
+        self._police = QFont("Segoe UI")
+        self._police.setPixelSize(max(9, int(12 * k)))
+        self._police_gras = QFont(self._police)
+        self._police_gras.setBold(True)
+        self._lignes: dict = {}
+        self._ordre: list = []
+        self._t = time.monotonic()
+        self._anim = QTimer(self)
+        self._anim.setInterval(33)
+        self._anim.timeout.connect(self._tic)
+        self.setFixedWidth(self.largeur_pour(taille))
+        self._ajuster_hauteur()
+
+    # -- donnees -------------------------------------------------------
+    def definir(self, joueurs: list) -> bool:
+        """joueurs = [(nom, {"vie", "bpm"})]. True si le nombre de
+        lignes a change (la fenetre doit alors se redimensionner)."""
+        noms = [n for n, _ in joueurs]
+        avant = len(self._ordre)
+        for n in [n for n in self._ordre if n not in noms]:
+            del self._lignes[n]
+        for nom, m in joueurs:
+            ligne = self._lignes.get(nom)
+            if ligne is None:
+                ligne = _BioLigne(nom, self._w_courbe)
+                self._lignes[nom] = ligne
+            ligne.vie, ligne.bpm = m.get("vie"), m.get("bpm")
+        self._ordre = noms
+        if self._ordre and not self._anim.isActive():
+            self._t = time.monotonic()
+            self._anim.start()
+        elif not self._ordre and self._anim.isActive():
+            self._anim.stop()
+            self.update()
+        if len(self._ordre) != avant:
+            self._ajuster_hauteur()
+            return True
+        return False
+
+    def _ajuster_hauteur(self):
+        if self._ordre:
+            h = len(self._ordre) * self._h_bloc + 2 * self._marge
+        elif self._edition:
+            h = int(44 * self._k)
+        else:
+            h = 1          # rien a montrer : fenetre de fait invisible
+        self.setFixedHeight(h)
+
+    def _tic(self):
+        maintenant = time.monotonic()
+        dt = min(0.1, maintenant - self._t)
+        self._t = maintenant
+        for ligne in self._lignes.values():
+            ligne.avancer(dt, self._k)
+        self.update()
+
+    # -- dessin --------------------------------------------------------
+    @staticmethod
+    def _couleur_vie(pct: float) -> QColor:
+        if pct > 50:
+            return QColor(80, 220, 120)
+        if pct > 25:
+            return QColor(245, 175, 50)
+        return QColor(240, 70, 70)
+
+    def paintEvent(self, _ev):
+        if not self._ordre and not self._edition:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        fond = QPainterPath()
+        fond.addRoundedRect(QRectF(0, 0, self.width(), self.height()),
+                            8 * self._k, 8 * self._k)
+        p.fillPath(fond, self.COL_FOND)
+        if not self._ordre:
+            p.setFont(self._police)
+            p.setPen(self.COL_DISCRET)
+            p.drawText(QRectF(self._marge, 0, self.width() - 2 * self._marge,
+                              self.height()),
+                       int(Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap),
+                       "Biometrie du canal (personne ne partage)")
+            p.end()
+            return
+        y = self._marge
+        for nom in self._ordre:
+            self._dessiner_ligne(p, self._lignes[nom], y)
+            y += self._h_bloc
+        p.end()
+
+    def _dessiner_ligne(self, p: QPainter, j: "_BioLigne", y0: int):
+        x0 = self._marge
+        mort = j.sans_vie()
+        p.setFont(self._police)
+        p.setPen(self.COL_MORT if mort else self.COL_TEXTE)
+        p.drawText(QRectF(x0, y0, self.width() - 2 * x0, self._h_pseudo),
+                   int(Qt.AlignLeft | Qt.AlignVCenter), j.nom)
+        if j.bpm is not None and j.bpm > 0 and not mort:
+            p.setPen(self.COL_DISCRET)
+            p.drawText(QRectF(x0, y0, self._w_courbe, self._h_pseudo),
+                       int(Qt.AlignRight | Qt.AlignVCenter),
+                       f"{j.bpm_aff:.0f} bpm")
+        # Courbe
+        yc = y0 + self._h_pseudo + 2
+        centre = yc + self._h_courbe * 0.62
+        ampl = self._h_courbe * 0.52
+        coul = self.COL_MORT if mort else self.COL_COURBE
+        p.setPen(QPen(QColor(coul.red(), coul.green(), coul.blue(), 60), 1))
+        p.drawLine(QPointF(x0, centre), QPointF(x0 + self._w_courbe, centre))
+        chemin = QPainterPath()
+        for k, v in enumerate(j.courbe):
+            px, py = x0 + k, centre - v * ampl
+            if k == 0:
+                chemin.moveTo(px, py)
+            else:
+                chemin.lineTo(px, py)
+        p.setPen(QPen(coul, 1.6 * self._k, Qt.SolidLine, Qt.RoundCap,
+                      Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(chemin)
+        # Barre de vie verticale
+        xb = x0 + self._w_courbe + int(18 * self._k)
+        rect = QRectF(xb, yc, self._w_barre, self._h_courbe)
+        p.setPen(QPen(QColor(255, 255, 255, 70), 1))
+        p.setBrush(QColor(255, 255, 255, 22))
+        p.drawRoundedRect(rect, 3, 3)
+        pct = max(0.0, min(100.0, j.vie_aff))
+        if pct > 0.5:
+            h = (self._h_courbe - 2) * pct / 100.0
+            plein = QRectF(xb + 1, yc + 1 + (self._h_courbe - 2) - h,
+                           self._w_barre - 2, h)
+            p.setPen(Qt.NoPen)
+            p.setBrush(self.COL_MORT if mort else self._couleur_vie(pct))
+            p.drawRoundedRect(plein, 2, 2)
+        # Valeur
+        p.setFont(self._police_gras)
+        if mort:
+            texte, col = "0%", self.COL_MORT
+        elif j.vie is None:
+            texte, col = "--", self.COL_DISCRET
+        else:
+            texte, col = f"{pct:.0f}%", self._couleur_vie(pct)
+        p.setPen(col)
+        xt = xb + self._w_barre + 4
+        p.drawText(QRectF(xt, yc, self.width() - xt - 2, self._h_courbe),
+                   int(Qt.AlignLeft | Qt.AlignVCenter), texte)
 
 
 class OverlayWindow(QWidget):
@@ -4189,6 +4470,11 @@ class OverlayWindow(QWidget):
         elif ov_id == "prox_range":
             self._body_h = 40 + 8 * self._size
             body_w = 90 + 30 * self._size
+        elif ov_id == "biometrie":
+            # Hauteur variable (une ligne par membre du canal) : geree par
+            # _BioWidget, la fenetre suit via adjustSize().
+            body_w = _BioWidget.largeur_pour(self._size)
+            self._body_h = 0
         else:
             body_w, self._body_h = 100, 40
 
@@ -4365,6 +4651,9 @@ class OverlayWindow(QWidget):
             self._build_body_channel(parent_layout)
         elif self._ov_id == "prox_range":
             self._build_body_prox_range(parent_layout)
+        elif self._ov_id == "biometrie":
+            self._bio_widget = _BioWidget(self._size, self._is_edit)
+            parent_layout.addWidget(self._bio_widget)
         else:
             # Inconnu : placeholder
             lbl = QLabel(f"?{self._ov_id}?")
@@ -4514,6 +4803,16 @@ class OverlayWindow(QWidget):
                     f"color: {color}; font-family: Consolas, monospace; "
                     f"font-size: {font_pt}pt; font-weight: bold;"
                 )
+            elif self._ov_id == "biometrie":
+                # [BUILD 81 21/11/2026] Membres de MON canal qui partagent.
+                joueurs = []
+                if _BIO_DISTANTS is not None:
+                    joueurs = _BIO_DISTANTS.visibles(
+                        getattr(state, "my_channel", None),
+                        lambda n: state.player_channels.get(n),
+                        getattr(state, "my_name", None))
+                if self._bio_widget.definir(joueurs):
+                    self.adjustSize()
         except Exception:
             pass
 
@@ -8474,6 +8773,61 @@ _PHONE_BTN_HANGUP       = "#f85149"   # refuser / raccrocher (rouge)
 _PHONE_BTN_TOGGLE_OFF   = "#6e7681"   # toggle inactif (gris)
 _PHONE_BTN_TOGGLE_ON    = "#f85149"   # toggle mute actif (rouge : muet)
 _PHONE_BTN_TOGGLE_SPEAKER = "#ffffff" # toggle HP actif (blanc, spec)
+# [0.5 04/12] Couleurs des ecrans clairs de l'overlay (conversation,
+# captures, reglages profil) qui etaient ecrites en dur.
+_PHONE_SEP           = "#e3e5e8"   # trait sous un bandeau
+_PHONE_ASCENSEUR     = "#d0d3d7"   # poignee d'ascenseur
+_PHONE_TXT_GRIS      = "#9aa0a6"   # dates, messages systeme, liste vide
+_PHONE_VIGNETTE      = "#e8eaed"   # fond d'une vignette de capture
+_PHONE_BULLE_RECUE   = "#e8eaed"   # bulle d'un message recu
+_PHONE_TXT_BULLE     = "#1a1a1a"   # texte d'une bulle recue
+_PHONE_HEURE_RECUE   = "rgba(26,26,26,140)"   # heure d'une bulle recue
+_PHONE_CHAMP_FOND    = "#f0f1f3"   # champ de message
+_PHONE_CHAMP_TXT     = "#1a1a1a"
+_PHONE_CHAMP_BORD    = "#d0d3d7"
+_PHONE_CHAMP_ACTIF   = "#eaf0fd"   # champ sous le curseur
+
+# [0.5 04/12] Mode sombre (bouton dans l'app Parametres). Ces globales sont
+# remplacees par circusvoip_phone_theme a chaque bascule ; les ecrans qui
+# les lisent sont reconstruits (PhoneOverlayWindow.set_sombre). Clair = les
+# valeurs ci-dessus, inchangees.
+try:
+    import circusvoip_phone_theme as _THEME
+except Exception as _e_theme:
+    _THEME = None
+    # Repli BRUYANT (§5 ter du PROJET.md) : sans ce message, un module
+    # oublie au deploiement donnerait un bouton « Mode sombre » sans effet,
+    # qui ressemble a un bug et non a un fichier manquant.
+    try:
+        print(f"[THEME] circusvoip_phone_theme absent ({_e_theme!r}) : "
+              f"mode sombre indisponible, le telephone reste clair.",
+              file=sys.stderr, flush=True)
+    except Exception:
+        pass
+if _THEME is not None:
+    _THEME.palette(globals(), {
+        "_PHONE_SCREEN_BG": _PHONE_SCREEN_BG,
+        "_PHONE_NAME_ONLINE": _PHONE_NAME_ONLINE,
+        "_PHONE_ACCENT": _PHONE_ACCENT,
+        "_PHONE_SEP": _PHONE_SEP, "_PHONE_ASCENSEUR": _PHONE_ASCENSEUR,
+        "_PHONE_TXT_GRIS": _PHONE_TXT_GRIS, "_PHONE_VIGNETTE": _PHONE_VIGNETTE,
+        "_PHONE_BULLE_RECUE": _PHONE_BULLE_RECUE,
+        "_PHONE_TXT_BULLE": _PHONE_TXT_BULLE,
+        "_PHONE_HEURE_RECUE": _PHONE_HEURE_RECUE,
+        "_PHONE_CHAMP_FOND": _PHONE_CHAMP_FOND,
+        "_PHONE_CHAMP_TXT": _PHONE_CHAMP_TXT,
+        "_PHONE_CHAMP_BORD": _PHONE_CHAMP_BORD,
+        "_PHONE_CHAMP_ACTIF": _PHONE_CHAMP_ACTIF,
+    }, {
+        "_PHONE_SCREEN_BG": "#0d1117", "_PHONE_NAME_ONLINE": "#e6edf3",
+        "_PHONE_ACCENT": "#3b7cf0",
+        "_PHONE_SEP": "#30363d", "_PHONE_ASCENSEUR": "#3d444d",
+        "_PHONE_TXT_GRIS": "#9aa0a6", "_PHONE_VIGNETTE": "#21262d",
+        "_PHONE_BULLE_RECUE": "#21262d", "_PHONE_TXT_BULLE": "#e6edf3",
+        "_PHONE_HEURE_RECUE": "rgba(230,237,243,140)",
+        "_PHONE_CHAMP_FOND": "#161b22", "_PHONE_CHAMP_TXT": "#e6edf3",
+        "_PHONE_CHAMP_BORD": "#30363d", "_PHONE_CHAMP_ACTIF": "#1b2a44",
+    })
 
 
 class _AvatarWidget(QLabel):
@@ -8870,7 +9224,7 @@ class _ScreenshotRow(QWidget):
         tw = int(th * 16 / 9)
         thumb.setFixedSize(tw, th)
         thumb.setStyleSheet(
-            "background:#e8eaed; border-radius:6px;")
+            f"background:{_PHONE_VIGNETTE}; border-radius:6px;")
         thumb.setAlignment(Qt.AlignCenter)
         try:
             pix = QPixmap(path)
@@ -8902,7 +9256,7 @@ class _ScreenshotRow(QWidget):
         except Exception:
             pass
         date.setStyleSheet(
-            "color:#9aa0a6; font-size:7pt; background:transparent;")
+            f"color:{_PHONE_TXT_GRIS}; font-size:7pt; background:transparent;")
         col.addWidget(date)
         col.addStretch(1)
         lay.addLayout(col, stretch=1)
@@ -8935,16 +9289,25 @@ class _PhoneMessageInput(QTextEdit):
     # Styles QSS : normal vs selectionne par la navigation clavier (bordure
     # bleue accent + fond legerement teinte, coherent avec le carre des
     # icones).
-    _QSS_NORMAL = (
-        "QTextEdit { background:#f0f1f3; color:#1a1a1a; "
-        "font-size:10pt; border:1px solid #d0d3d7; border-radius:6px; "
-        "padding:4px 6px; }"
-    )
-    _QSS_NAV_SEL = (
-        "QTextEdit { background:#eaf0fd; color:#1a1a1a; "
-        "font-size:10pt; border:1px solid %s; border-radius:6px; "
-        "padding:4px 6px; }" % _PHONE_ACCENT
-    )
+    # [0.5 04/12] Proprietes et non plus attributs de classe : figes a
+    # l'import, ils ignoraient le mode sombre.
+    @property
+    def _QSS_NORMAL(self):
+        return (
+            f"QTextEdit {{ background:{_PHONE_CHAMP_FOND}; "
+            f"color:{_PHONE_CHAMP_TXT}; "
+            f"font-size:10pt; border:1px solid {_PHONE_CHAMP_BORD}; "
+            "border-radius:6px; padding:4px 6px; }"
+        )
+
+    @property
+    def _QSS_NAV_SEL(self):
+        return (
+            f"QTextEdit {{ background:{_PHONE_CHAMP_ACTIF}; "
+            f"color:{_PHONE_CHAMP_TXT}; "
+            "font-size:10pt; border:1px solid %s; border-radius:6px; "
+            "padding:4px 6px; }" % _PHONE_ACCENT
+        )
 
     def set_nav_selected(self, on: bool):
         """Surbrillance navigation clavier : bordure accent quand le champ
@@ -9043,10 +9406,29 @@ class _PhoneMessageBubble(QFrame):
             lbl.setWordWrap(True)
             lbl.setAlignment(Qt.AlignCenter)
             lbl.setStyleSheet(
-                "background:transparent; color:#9aa0a6; font-size:9pt;")
+                f"background:transparent; color:{_PHONE_TXT_GRIS}; font-size:9pt;")
             lay = QHBoxLayout(self)
             lay.setContentsMargins(12, 6, 12, 6)
             lay.addWidget(lbl, stretch=1)
+            return
+
+        # [STAR MAP 06/12] Marqueur perso partage (« [marq]{...} », precede
+        # de « «auteur» » dans un groupe) : une carte au lieu du texte.
+        self._marq = None
+        _corps, _auteur = body, ""
+        if isinstance(body, str) and body.startswith(PHONE_GRP_AUTEUR):
+            _fin = body.find(PHONE_GRP_FIN)
+            if _fin > 0:
+                _auteur, _corps = body[1:_fin], body[_fin + 1:].lstrip()
+        if isinstance(_corps, str) and _corps.startswith(PHONE_MARQ_PREFIX):
+            try:
+                import circusvoip_carte_marqueurs as _cmq
+                self._marq = _cmq.decoder_partage(_corps)
+            except Exception as _e:
+                self._marq = None
+                print(f"[STAR MAP] marqueur recu illisible : {_e!r}", file=sys.stderr)
+        if self._marq is not None:
+            self._construire_marqueur(_cmq, is_me, screen_w, ts, _auteur)
             return
 
         # On utilise un QHBoxLayout exterieur pour pousser la bulle a
@@ -9138,15 +9520,15 @@ class _PhoneMessageBubble(QFrame):
             outer.addWidget(bubble)
         else:
             bubble.setStyleSheet(
-                "QFrame { background:#e8eaed; border-radius:10px; }"
+                f"QFrame {{ background:{_PHONE_BULLE_RECUE}; border-radius:10px; }}"
             )
             lbl_body.setStyleSheet(
-                "background:transparent; color:#1a1a1a; font-size:12pt;"
+                f"background:transparent; color:{_PHONE_TXT_BULLE}; font-size:12pt;"
             )
             if lbl_ts is not None:
                 # Timestamp semi-transparent sur fond clair : gris fonce 55%.
                 lbl_ts.setStyleSheet(
-                    "background:transparent; color:rgba(26,26,26,140); "
+                    f"background:transparent; color:{_PHONE_HEURE_RECUE}; "
                     "font-size:8pt;"
                 )
             outer.addWidget(bubble)
@@ -9155,6 +9537,166 @@ class _PhoneMessageBubble(QFrame):
         # Reference + style de base pour la surbrillance de navigation.
         self._bubble_frame = bubble
         self._bubble_base_qss = bubble.styleSheet()
+
+    # -- [STAR MAP 06/12] bulle « marqueur perso partage » -------------
+    overlay = None          # PhoneOverlayWindow, pose a la construction du home
+
+    def _construire_marqueur(self, cmq, is_me, screen_w, ts, auteur):
+        """Carte du marqueur : losange, nom, lieu, distance ; recu : boutons
+        Ajouter a mes marqueurs, Voir sur la carte, Guider. Rien n'est
+        ajoute sans clic. Meme endroit exactement qu'un des siens : « Dans
+        tes marqueurs » (Kainan)."""
+        m = self._marq
+        ov = _PhoneMessageBubble.overlay
+        # Auteur : son numero (groupe) ou celui de la conversation (direct).
+        if not auteur and not is_me and ov is not None:
+            auteur = str(getattr(ov, "_convo_pseudo", "") or "")
+        self._marq_auteur = auteur
+        nom_auteur = auteur
+        try:
+            _rep = getattr(getattr(ov, "_phone_services", None), "repertoire", None)
+            if _rep is not None and auteur:
+                nom_auteur = _rep.afficher(auteur) or auteur
+        except Exception:
+            pass
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        bubble = QFrame(self)
+        bubble.setObjectName("bullemarq")
+        inner = QVBoxLayout(bubble)
+        inner.setContentsMargins(10, 7, 10, 4)
+        inner.setSpacing(3)
+        txt = "#ffffff" if is_me else _PHONE_TXT_BULLE
+        gris = "rgba(255,255,255,190)" if is_me else _PHONE_HEURE_RECUE
+        fond = _PHONE_ACCENT if is_me else _PHONE_BULLE_RECUE
+        bubble.setStyleSheet(f"#bullemarq {{ background:{fond}; border-radius:10px; }}")
+        if not is_me and _GRP is not None and getattr(ov, "_convo_pseudo", "") \
+                and _GRP.est_cle_groupe(getattr(ov, "_convo_pseudo", "")):
+            la = QLabel(nom_auteur)
+            la.setStyleSheet(f"background:transparent; color:{_PHONE_ACCENT}; "
+                             "font-size:9pt; font-weight:700;")
+            inner.addWidget(la)
+        coul = cmq.COULEUR_TYPE.get(m.get("type"), "#ff6fd8")
+        import html as _h
+        titre = QLabel(f"<span style='color:{coul}'>◆</span>&nbsp;{_h.escape(m['nom'])}")
+        titre.setTextFormat(Qt.RichText)
+        titre.setWordWrap(True)
+        titre.setStyleSheet(f"background:transparent; color:{txt}; font-size:11pt; font-weight:700;")
+        inner.addWidget(titre)
+        if m["genre"] == "astre":
+            alt = m["alt_m"]
+            lieu = (f"{cmq.NOM_TYPE.get(m['type'], '')} · {cmq.nom_astre(m['astre'])} · "
+                    f"{m['systeme']} · {'-' if alt < 0 else ''}{cmq.cp.distance_texte(abs(alt))}")
+        else:
+            lieu = (f"{cmq.NOM_TYPE.get(m['type'], '')} · Espace · {m['systeme']}"
+                    + (f" · près de {cmq.nom_astre(m['pres_de'])}" if m.get("pres_de") else ""))
+        ll = QLabel(lieu)
+        ll.setWordWrap(True)
+        ll.setStyleSheet(f"background:transparent; color:{gris}; font-size:9pt;")
+        inner.addWidget(ll)
+        self._marq_boutons = []
+        self._marq_ajout = None
+        if not is_me:
+            etat = {"deja": None, "distance": None}
+            try:
+                import circusvoip_phone_carte as _pc
+                etat = _pc.etat_marqueur_recu(ov, m)
+            except Exception as _e:
+                print(f"[STAR MAP] etat du marqueur recu : {_e!r}", file=sys.stderr)
+            if etat.get("distance"):
+                ld = QLabel(etat["distance"])
+                ld.setStyleSheet(f"background:transparent; color:{gris}; font-size:9pt;")
+                inner.addWidget(ld)
+            self._marq_ajout = QPushButton("＋ Ajouter à mes marqueurs")
+            self._marq_ajout.setCursor(Qt.PointingHandCursor)
+            self._marq_ajout.clicked.connect(self._marq_ajouter)
+            inner.addWidget(self._marq_ajout)
+            self._marq_chez_toi = QLabel("")
+            self._marq_chez_toi.setWordWrap(True)
+            self._marq_chez_toi.setStyleSheet(f"background:transparent; color:{gris}; font-size:9pt;")
+            self._marq_chez_toi.hide()
+            inner.addWidget(self._marq_chez_toi)
+            self._marq_dans(etat.get("deja"))
+            h = QHBoxLayout()
+            h.setSpacing(6)
+            for texte, action in (("Voir sur la carte", "voir"), ("➤ Guider", "guider")):
+                b = QPushButton(texte)
+                b.setCursor(Qt.PointingHandCursor)
+                b.setStyleSheet(
+                    f"QPushButton {{ background:{_PHONE_SCREEN_BG}; color:{_PHONE_ACCENT}; "
+                    f"border:1px solid {_PHONE_CHAMP_BORD}; border-radius:6px; padding:4px 6px; "
+                    "font-size:9pt; font-weight:600; }")
+                b.clicked.connect(lambda _c=False, a=action: self._marq_action(a))
+                h.addWidget(b, 1)
+                self._marq_boutons.append(b)
+            inner.addLayout(h)
+        if ts and ts > 0:
+            try:
+                lt = QLabel(time.strftime("%d/%m %H:%M", time.localtime(ts)))
+                lt.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                lt.setStyleSheet(f"background:transparent; color:{gris}; font-size:8pt;")
+                inner.addWidget(lt)
+            except Exception:
+                pass
+        bubble.setMaximumWidth(int(screen_w * 0.78))
+        if is_me:
+            outer.addStretch(1)
+            outer.addWidget(bubble)
+        else:
+            outer.addWidget(bubble)
+            outer.addStretch(1)
+        self._bubble_frame = bubble
+        self._bubble_base_qss = bubble.styleSheet()
+
+    def _marq_dans(self, nom):
+        """« ✓ Dans tes marqueurs » (et sous quel nom) ou le bouton Ajouter."""
+        b = self._marq_ajout
+        if b is None:
+            return
+        if nom is None:
+            b.setEnabled(True)
+            b.setText("＋ Ajouter à mes marqueurs")
+            b.setStyleSheet(f"QPushButton {{ background:{_PHONE_ACCENT}; color:#ffffff; border:none; "
+                            "border-radius:6px; padding:5px 8px; font-size:9.5pt; font-weight:700; }")
+            self._marq_chez_toi.hide()
+            return
+        b.setEnabled(False)
+        b.setText("✓ Dans tes marqueurs")
+        b.setStyleSheet("QPushButton { background:#dafbe1; color:#1a7f37; border:none; "
+                        "border-radius:6px; padding:5px 8px; font-size:9.5pt; font-weight:700; }")
+        if nom != self._marq.get("nom"):
+            self._marq_chez_toi.setText(f"chez toi : « {nom} »")
+            self._marq_chez_toi.show()
+
+    def _marq_ajouter(self):
+        try:
+            import circusvoip_phone_carte as _pc
+            nom, _nouveau = _pc.action_marqueur_recu(
+                _PhoneMessageBubble.overlay, self._marq, self._marq_auteur, "ajouter")
+        except Exception as e:
+            print(f"[STAR MAP] ajout du marqueur recu KO : {e!r}", file=sys.stderr)
+            self._marq_ajout.setText("Ajout impossible")
+            return
+        self._marq_dans(nom)
+
+    def _marq_action(self, action):
+        try:
+            import circusvoip_phone_carte as _pc
+            _pc.action_marqueur_recu(_PhoneMessageBubble.overlay, self._marq,
+                                     self._marq_auteur, action)
+        except Exception as e:
+            print(f"[STAR MAP] {action} du marqueur recu KO : {e!r}", file=sys.stderr)
+
+    def action_entree(self):
+        """Entree sur la bulle : Ajouter si possible, sinon Voir sur la carte."""
+        if self._marq is None or self._marq_ajout is None:
+            return False
+        if self._marq_ajout.isEnabled():
+            self._marq_ajouter()
+        else:
+            self._marq_action("voir")
+        return True
 
     def image_path(self):
         """Chemin absolu de l'image si la bulle en est une (et fichier
@@ -9591,6 +10133,36 @@ class _PhoneNavKeyListener:
             except Exception: pass
 
 
+class _FondEcran(QObject):
+    """[0.5 05/12] Fond de l'ecran du telephone, peint sous les pages.
+
+    Blanc (ou le fond sombre, en mode sombre) sous une page qui s'appuie
+    dessus : Appels, Messagerie, conversation... Couleur du corps sous une
+    page qui peint son propre fond (Parametres, accueil, appels, photo,
+    jeux) : avec du blanc dessous, l'anticrenelage de ses coins arrondis
+    laissait un liseré blanc, tout le long du bord quand l'echelle de
+    Windows n'est pas entiere (Kainan, 05/12, sur Parametres).
+    """
+
+    def __init__(self, ov):
+        super().__init__(ov)
+        self._ov = ov
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Paint:
+            try:
+                p = QPainter(obj)
+                p.setRenderHint(QPainter.Antialiasing, True)
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(self._ov._couleur_fond_ecran()))
+                r = self._ov._screen_rad
+                p.drawRoundedRect(QRectF(obj.rect()), r, r)
+                p.end()
+            except Exception:
+                pass
+        return False
+
+
 class PhoneOverlayWindow(QWidget):
     """Overlay smartphone CircusPhone. Fenetre frameless topmost, parent
     MainWindow. D4 etape 1 : chassis + ecran annuaire (liste contacts).
@@ -9756,6 +10328,11 @@ class PhoneOverlayWindow(QWidget):
 
         self._build_screen()
 
+        # [0.5] Tablette (circusvoip_phone_tablette) : le meme overlay, ecran
+        # agrandi dans une scene graphique. Creee a la premiere bascule.
+        # F6 ouvre toujours le telephone ; Alt+F6 bascule ensuite.
+        self._tablette = None
+
     # ------------------------------------------------------------------
     # Construction de l'ecran (zone blanche) + son contenu
     # ------------------------------------------------------------------
@@ -9768,6 +10345,14 @@ class PhoneOverlayWindow(QWidget):
           - "in_call" : appel decroche, conversation en cours
         Le passage d'un ecran a l'autre se fait via show_screen_*().
         Le chassis (corps noir + bandeau) est dessine dans paintEvent."""
+        # [0.5 04/12] Mode sombre memorise : applique AVANT de construire les
+        # ecrans, qui lisent leurs couleurs a la construction.
+        if _THEME is not None:
+            try:
+                _cfg_th = _core._load_client_cfg() if _CORE_AVAILABLE else {}
+                _THEME.definir(bool((_cfg_th or {}).get("phone_sombre", False)))
+            except Exception:
+                pass
         # Widget-ecran : positionne en absolu sur la zone blanche.
         self._screen = QWidget(self)
         self._screen.setGeometry(
@@ -9775,14 +10360,19 @@ class PhoneOverlayWindow(QWidget):
             self._screen_w, self._screen_h,
         )
         self._screen.setObjectName("PhoneScreen")
+        # [0.5 05/12] Fond peint par _FondEcran (couleur selon la page) et
+        # non plus par la feuille de style.
         self._screen.setStyleSheet(
-            f"QWidget#PhoneScreen {{ background:{_PHONE_SCREEN_BG}; "
-            f"border-radius:{self._screen_rad}px; }}"
-        )
+            "QWidget#PhoneScreen { background:transparent; }")
+        self._fond_ecran = _FondEcran(self)
+        self._screen.installEventFilter(self._fond_ecran)
         outer = QVBoxLayout(self._screen)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         self._stack = QStackedWidget()
+        # [0.5 05/12] Le fond de l'ecran suit la page affichee.
+        self._stack.currentChanged.connect(
+            lambda _i: self._screen.update())
         self._stack.setStyleSheet("background:transparent;")
         outer.addWidget(self._stack)
 
@@ -9885,7 +10475,9 @@ class PhoneOverlayWindow(QWidget):
             if disponible:
                 voile.hide()
                 return
-            voile.setGeometry(0, 0, self._screen_w, self._screen_h)
+            # [0.5] Taille ACTUELLE de l'ecran : en tablette, l'accueil
+            # est plus large que le telephone.
+            voile.setGeometry(self._screen.rect())
             voile.show()
             voile.raise_()
             # Retour a l'accueil AVANT de laisser le voile en place.
@@ -10009,12 +10601,19 @@ class PhoneOverlayWindow(QWidget):
             ("ouvrir_ajout_contact", self._ouvrir_ajout_contact),
             ("conversations", self._mw._phone_conversations),
             ("ouvrir_conversation", self._ouvrir_conversation),
+            # [0.5 04/12] Croix « supprimer » des conversations directes
+            # de la Messagerie. Absent : pas de croix.
+            ("supprimer_conversation", self._supprimer_conversation),
             # [GROUPES 19/08/2026] Les deux services attendus par
             # MessagerieApp. Leur ABSENCE masque le bouton « Nouveau
             # groupe » : un ecran de creation qui ne peut rien envoyer
             # ferait croire a une panne.
             ("groupes", self._mw._phone_groupes_liste),
             ("creer_groupe", self._mw._phone_creer_groupe),
+            # [STAR MAP 06/12] Partage d'un marqueur perso : un message
+            # texte « [marq]... » vers un numero ou un groupe ("G:<id>").
+            # Rend False si l'envoi a echoue.
+            ("envoyer_message", self._mw._on_phone_overlay_send_message),
             # [TRAVAIL 10/08/2026] MON numero. L'app Travail en a besoin
             # comme IDENTITE : c'est lui qui signe une mission publiee et
             # qui identifie celui qui la prend. Pousse en setattr comme
@@ -10028,6 +10627,9 @@ class PhoneOverlayWindow(QWidget):
                 setattr(self._phone_services, _nom, _val)
             except Exception:
                 pass
+        # [STAR MAP 06/12] Les bulles « marqueur » de la conversation
+        # ouvrent la Star Map de CE telephone.
+        _PhoneMessageBubble.overlay = self
         # Pseudo local pousse APRES construction (setattr), pour rester
         # compatible avec un circusvoip_phone_apps.py qui n'aurait pas encore
         # le champ my_name (evite une TypeError qui casserait tout le tel).
@@ -10394,6 +10996,34 @@ class PhoneOverlayWindow(QWidget):
         except Exception:
             pass
 
+    def _supprimer_conversation(self, numero: str):
+        """[0.5 04/12] Efface la conversation directe avec ce numero, sur
+        ce PC seulement (MainWindow._phone_supprimer_conversation).
+
+        Si c'est la conversation chargee dans l'ecran de conversation
+        -- affichee a droite de la Messagerie en tablette, ou simplement
+        la derniere ouverte -- l'ecran est vide d'abord : sans ca, un
+        brouillon tape ensuite, ou le retour depuis cet ecran, la
+        recreerait aussitot (les brouillons sont ranges dans la
+        conversation).
+        """
+        numero = str(numero or "")
+        if not numero:
+            return
+        if getattr(self, "_convo_pseudo", "") == numero:
+            t = getattr(self, "_tablette", None)
+            if t is not None and t.ancre is not None:
+                t.desancrer()
+            self._convo_pseudo = ""
+            try:
+                self._convo_input.set_text_silent("")
+            except Exception:
+                pass
+        try:
+            self._mw._phone_supprimer_conversation(numero)
+        except Exception:
+            pass
+
     def _ouvrir_ajout_contact(self, numero: str):
         """Ouvre l'app Contacts sur l'onglet d'ajout, numero pre-rempli.
 
@@ -10427,9 +11057,18 @@ class PhoneOverlayWindow(QWidget):
         self._app_origin = None
         try:
             inst = self._app_cache.get(AppClass.APP_ID)
+            # [0.5 04/12] Construite sous l'autre theme (clair / sombre) :
+            # reconstruite, ses couleurs sont posees a la construction.
+            if (inst is not None and self._app_perimee(inst)
+                    and getattr(inst, "peut_etre_reconstruite",
+                                lambda: True)()):
+                self._jeter_app(inst)
+                inst = None
             if inst is None:
                 inst = AppClass(self._screen_w, self._screen_h,
                                 self._screen_rad, self._phone_services, self)
+                inst._theme_gen = (_THEME.generation()
+                                   if _THEME is not None else 0)
                 self._app_cache[AppClass.APP_ID] = inst
                 self._stack.addWidget(inst)
                 # Si l'app heberge son propre fond (ex. dossier Jeux), on lui
@@ -10467,6 +11106,17 @@ class PhoneOverlayWindow(QWidget):
                 if hasattr(inst, "sig_reset_wallpaper"):
                     try:
                         inst.sig_reset_wallpaper.connect(self._reset_phone_wallpaper)
+                    except Exception:
+                        pass
+                # [0.5 04/12] Bouton « Mode sombre » de l'app Parametres.
+                if hasattr(inst, "sig_toggle_dark"):
+                    try:
+                        inst.sig_toggle_dark.connect(self._basculer_sombre)
+                    except Exception:
+                        pass
+                if hasattr(inst, "set_sombre"):
+                    try:
+                        inst.set_sombre(self.est_sombre())
                     except Exception:
                         pass
                 # Dossier Jeux : ouvre un jeu (sig_open_app) + recoit la liste
@@ -11034,7 +11684,8 @@ class PhoneOverlayWindow(QWidget):
 
         sep = QFrame()
         sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color:#e3e5e8; background:#e3e5e8; max-height:1px;")
+        sep.setStyleSheet(
+            f"color:{_PHONE_SEP}; background:{_PHONE_SEP}; max-height:1px;")
         v.addWidget(sep)
 
         # --- Zone scrollable des messages (bulles) ---
@@ -11047,7 +11698,7 @@ class PhoneOverlayWindow(QWidget):
         self._convo_scroll.setStyleSheet(
             "QScrollArea { background:transparent; }"
             "QScrollBar:vertical { width:6px; background:transparent; }"
-            "QScrollBar::handle:vertical { background:#d0d3d7; "
+            f"QScrollBar::handle:vertical {{ background:{_PHONE_ASCENSEUR}; "
             "  border-radius:3px; }"
         )
         self._convo_host = QWidget()
@@ -11201,7 +11852,8 @@ class PhoneOverlayWindow(QWidget):
 
         sep = QFrame()
         sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color:#e3e5e8; background:#e3e5e8; max-height:1px;")
+        sep.setStyleSheet(
+            f"color:{_PHONE_SEP}; background:{_PHONE_SEP}; max-height:1px;")
         v.addWidget(sep)
 
         self._shots_scroll = QScrollArea()
@@ -11211,7 +11863,7 @@ class PhoneOverlayWindow(QWidget):
         self._shots_scroll.setStyleSheet(
             "QScrollArea { background:transparent; }"
             "QScrollBar:vertical { width:6px; background:transparent; }"
-            "QScrollBar::handle:vertical { background:#d0d3d7; "
+            f"QScrollBar::handle:vertical {{ background:{_PHONE_ASCENSEUR}; "
             "  border-radius:3px; }")
         self._shots_host = QWidget()
         self._shots_host.setStyleSheet("background:transparent;")
@@ -11226,7 +11878,7 @@ class PhoneOverlayWindow(QWidget):
             "Aucun screenshot.\nPrends une photo avec\nl'appareil photo !")
         self._lbl_shots_empty.setAlignment(Qt.AlignCenter)
         self._lbl_shots_empty.setStyleSheet(
-            "color:#9aa0a6; font-size:9pt; background:transparent;")
+            f"color:{_PHONE_TXT_GRIS}; font-size:9pt; background:transparent;")
         self._lbl_shots_empty.setVisible(False)
         v.addWidget(self._lbl_shots_empty)
         return page
@@ -11244,7 +11896,13 @@ class PhoneOverlayWindow(QWidget):
         self._stack.setCurrentWidget(self._page_shots)
 
     def _close_screenshot_picker(self):
-        self._stack.setCurrentWidget(self._page_convo)
+        # [0.5] Conversation ancree a droite de la Messagerie (tablette) :
+        # c'est la Messagerie qu'on rouvre, la conversation est dedans.
+        t = getattr(self, "_tablette", None)
+        if t is not None and t.active and t.ancre is not None:
+            self._stack.setCurrentWidget(t.ancre)
+        else:
+            self._stack.setCurrentWidget(self._page_convo)
         try:
             self._apply_convo_nav_highlight()
         except Exception:
@@ -11359,7 +12017,8 @@ class PhoneOverlayWindow(QWidget):
 
         sep = QFrame()
         sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color:#e3e5e8; background:#e3e5e8; max-height:1px;")
+        sep.setStyleSheet(
+            f"color:{_PHONE_SEP}; background:{_PHONE_SEP}; max-height:1px;")
         v.addWidget(sep)
 
         # --- Preview ronde (taille adaptee a la largeur ecran) ---
@@ -11570,9 +12229,13 @@ class PhoneOverlayWindow(QWidget):
             self._apply_avatar(self._av_in_call, pseudo)
         # Une app affichee doit reconstruire sa liste pour montrer la
         # nouvelle photo. on_show() le fait deja.
+        # [BUILD 81 14/11/2026] Sauf pour un JEU (CAPTURES_KEYBOARD) : son
+        # on_show() ramene au menu et quitte le salon multijoueur. Une
+        # photo de profil qui arrive ne doit pas interrompre une partie.
         try:
             app = self._current_app
-            if app is not None and hasattr(app, "on_show"):
+            if (app is not None and hasattr(app, "on_show")
+                    and not getattr(app, "CAPTURES_KEYBOARD", False)):
                 app.on_show()
         except Exception:
             pass
@@ -11669,7 +12332,10 @@ class PhoneOverlayWindow(QWidget):
         # offre un setter silencieux.
         self._convo_input.set_text_silent(draft or "")
         self.refresh_conversation(items or [])
-        self._stack.setCurrentWidget(self._page_convo)
+        # [0.5] Tablette : la conversation s'affiche a droite de la
+        # Messagerie (Tablette.ancrer_conversation) ; sinon plein ecran.
+        if not (self.est_tablette() and self._tablette.ancrer_conversation()):
+            self._stack.setCurrentWidget(self._page_convo)
         # Reset navigation D-pad : on demarre sur le champ texte (cible la
         # plus utile en arrivant), hors mode frappe. Surbrillance appliquee.
         self._convo_nav_index = len(self._convo_bubbles) + 1
@@ -11890,6 +12556,13 @@ class PhoneOverlayWindow(QWidget):
                 return
             # [v0.3] App CircusPhone affichee.
             if self._current_app is not None and cur is self._current_app:
+                # [0.5] Tablette : conversation ancree a droite de la
+                # Messagerie, et c'est elle qui a la main (ouverte, ou
+                # cliquee) : les touches vont a la conversation.
+                t = getattr(self, "_tablette", None)
+                if t is not None and t.conv_active(cur):
+                    self._nav_convo(direction)
+                    return
                 if direction == "esc":
                     # L'app peut consommer le retour (ex. revenir a son menu
                     # interne) ; sinon on revient au home du telephone.
@@ -11977,6 +12650,11 @@ class PhoneOverlayWindow(QWidget):
                 self._convo_nav_index = (self._convo_nav_index - 1) % total
             elif direction in ("right", "down"):
                 self._convo_nav_index = (self._convo_nav_index + 1) % total
+            # [0.5] Tablette : la fleche Retour est cachee (la liste est
+            # a cote, Echap y rend la main) ; le curseur la saute.
+            if self._convo_nav_index == 0 and self._convo_back.isHidden():
+                self._convo_nav_index = (total - 1 if direction in ("left", "up")
+                                         else 1)
             elif direction == "esc":
                 # Hors champ : Retour arriere quitte la conversation (comme
                 # sur toutes les autres pages).
@@ -11988,6 +12666,10 @@ class PhoneOverlayWindow(QWidget):
                     self.sig_back_contacts.emit()   # Retour (tete de liste)
                     return   # changement d'ecran
                 if 1 <= idx <= nb:
+                    # [STAR MAP 06/12] Bulle marqueur : Ajouter, ou Voir.
+                    _ent = getattr(self._convo_bubbles[idx - 1], "action_entree", None)
+                    if callable(_ent) and _ent():
+                        return
                     # Bulle selectionnee (index 1..nb -> bulle 0..nb-1) : si
                     # c'est une image, l'ouvrir en grand ; sinon (texte) rien.
                     try:
@@ -12128,6 +12810,9 @@ class PhoneOverlayWindow(QWidget):
         champ pour taper (_convo_in_field), on efface les surbrillances de
         navigation (le focus Qt natif du champ prend le relais visuel)."""
         on_convo = (self._stack.currentWidget() is self._page_convo)
+        t = getattr(self, "_tablette", None)          # [0.5] ancree
+        if t is not None and t.conv_active(self._stack.currentWidget()):
+            on_convo = True
         sel = (-1 if (self._convo_in_field or not on_convo)
                else self._convo_nav_index)
         bubbles = getattr(self, "_convo_bubbles", [])
@@ -12162,8 +12847,264 @@ class PhoneOverlayWindow(QWidget):
     # ------------------------------------------------------------------
     # Dessin du chassis (corps noir + bandeau "CircusPhone")
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # [0.5] Tablette
+    # ------------------------------------------------------------------
+    def est_tablette(self) -> bool:
+        t = getattr(self, "_tablette", None)
+        return bool(t is not None and t.active)
+
+    # ------------------------------------------------------------------
+    # [0.5 04/12] Mode sombre (bouton dans l'app Parametres)
+    # ------------------------------------------------------------------
+    def est_sombre(self) -> bool:
+        return bool(_THEME is not None and _THEME.sombre())
+
+    def set_sombre(self, sombre: bool, sauver: bool = True):
+        """Passe le telephone en sombre ou en clair : palettes des modules,
+        fond de l'ecran, ecrans de l'overlay reconstruits. Les apps
+        concernees le sont a leur prochaine ouverture (_launch_app)."""
+        if _THEME is None or not _THEME.definir(sombre):
+            return
+        if sauver:
+            try:
+                if _CORE_AVAILABLE:
+                    cfg = _core._load_client_cfg() or {}
+                    cfg["phone_sombre"] = bool(sombre)
+                    _core._save_client_cfg(cfg)
+            except Exception:
+                pass
+        self._style_ecran()
+        self._reconstruire_ecrans_theme()
+        inst = getattr(self, "_app_cache", {}).get("settings")
+        if inst is not None and hasattr(inst, "set_sombre"):
+            try:
+                inst.set_sombre(bool(sombre))
+            except Exception:
+                pass
+        try:
+            self._mw._on_log(
+                f"[PHONE] mode {'sombre' if sombre else 'clair'}")
+        except Exception:
+            pass
+
+    def _basculer_sombre(self):
+        """Bouton « Mode sombre » de l'app Parametres."""
+        self.set_sombre(not self.est_sombre())
+
+    def _style_ecran(self):
+        self._screen.update()           # fond repeint (_FondEcran)
+
+    def _couleur_fond_ecran(self) -> str:
+        """Couleur du fond de l'ecran sous la page affichee (_FondEcran) :
+        celle des ecrans clairs sous une page qui s'appuie dessus, celle du
+        corps sous une page qui peint son propre fond."""
+        if _THEME is None:
+            return _PHONE_SCREEN_BG           # comme avant
+        page = self._stack.currentWidget()
+        if page is None or page in (getattr(self, "_page_convo", None),
+                                    getattr(self, "_page_shots", None),
+                                    getattr(self, "_page_settings", None)):
+            return _PHONE_SCREEN_BG
+        if _THEME.suit_le_theme(type(page).__module__):
+            return _PHONE_SCREEN_BG
+        return _PHONE_BODY_COLOR
+
+    def _reconstruire_ecrans_theme(self):
+        """Reconstruit les ecrans de l'overlay qui lisent les couleurs du
+        theme (conversation, reglages profil, captures) : leurs styles sont
+        poses a la construction. Meme place dans la pile, meme ecran
+        affiche ; la conversation garde son correspondant et son brouillon
+        (les bulles sont refaites a sa prochaine ouverture)."""
+        t = getattr(self, "_tablette", None)
+        if t is not None and getattr(t, "ancre", None) is not None:
+            t.desancrer()
+        pseudo = getattr(self, "_convo_pseudo", "")
+        try:
+            brouillon = self._convo_input.toPlainText()
+        except Exception:
+            brouillon = ""
+        for attr, construire in (
+                ("_page_convo", self._build_screen_conversation),
+                ("_page_settings", self._build_screen_settings),
+                ("_page_shots", self._build_screen_screenshots)):
+            ancien = getattr(self, attr, None)
+            if ancien is None:
+                continue
+            affiche = self._stack.currentWidget() is ancien
+            idx = self._stack.indexOf(ancien)
+            nouveau = construire()
+            if idx >= 0:
+                self._stack.insertWidget(idx, nouveau)
+                self._stack.removeWidget(ancien)
+            else:
+                self._stack.addWidget(nouveau)
+            setattr(self, attr, nouveau)
+            if affiche:
+                self._stack.setCurrentWidget(nouveau)
+            ancien.hide()
+            ancien.deleteLater()
+        self._convo_pseudo = pseudo
+        try:
+            self._convo_input.set_text_silent(brouillon)
+        except Exception:
+            pass
+
+    def _app_perimee(self, inst) -> bool:
+        """App construite sous l'autre theme, et qui le suit."""
+        return bool(_THEME is not None
+                    and _THEME.suit_le_theme(type(inst).__module__)
+                    and getattr(inst, "_theme_gen", 0) != _THEME.generation())
+
+    def _jeter_app(self, inst):
+        """Retire une app du cache (pour la reconstruire au theme courant).
+        Arrete ce qu'elle fait tourner (shutdown), comme a la fermeture du
+        client."""
+        t = getattr(self, "_tablette", None)
+        if t is not None and getattr(t, "ancre", None) is inst:
+            t.desancrer()
+        fn = getattr(inst, "shutdown", None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+        for cle, val in list(self._app_cache.items()):
+            if val is inst:
+                del self._app_cache[cle]
+        if self._current_app is inst:
+            self._current_app = None
+        self._stack.removeWidget(inst)
+        inst.hide()
+        inst.deleteLater()
+
+    def conversation_a_l_ecran(self) -> bool:
+        """[0.5] La conversation est visible : plein ecran, ou ancree a
+        droite de la Messagerie en tablette."""
+        if self._stack.currentWidget() is self._page_convo:
+            return True
+        t = getattr(self, "_tablette", None)
+        return bool(t is not None and t.conv_affichee())
+
+    def set_tablette(self, on: bool):
+        """Passe en tablette (True) ou en telephone (False). Ouvert,
+        l'appareil change de forme sur place ; l'app affichee et son etat
+        restent. Rien n'est memorise : chaque ouverture se fait en
+        telephone (show_animated)."""
+        on = bool(on)
+        if on == self.est_tablette():
+            return
+        if on and self._tablette is None:
+            try:
+                from circusvoip_phone_tablette import Tablette
+                self._tablette = Tablette(self)
+            except Exception as e:
+                if _CORE_AVAILABLE:
+                    try: _core._dbg_log(f"[PHONE TABLETTE] indisponible : {e}")
+                    except Exception: pass
+                return
+        # Une animation en cours viserait l'ancienne position. Celle de
+        # fermeture cache la fenetre a la fin : l'arreter, c'est cacher.
+        if self._anim is not None:
+            self._anim.stop()
+            if not self._visible_state:
+                self.hide()
+        if on:
+            self._tablette.entrer()
+        else:
+            self._tablette.sortir()
+        if self._visible_state:
+            self.move(self._final_pos())
+            # [0.5 06/12] Kainan : « quand je passe en mode tablette je voudrais
+            # que la tablette soit au premier plan pour que mon curseur soit
+            # utilisable, et non devoir faire un Alt+Tab puis cliquer dessus ».
+            # Tablette : premier plan Windows (SC rend la souris). Retour au
+            # telephone : la fenetre d'avant (SC) le reprend, le telephone se
+            # pilotant au clavier sans le premier plan.
+            if on:
+                self._tablette_premier_plan()
+            else:
+                self._rendre_premier_plan()
+        if _CORE_AVAILABLE:
+            try: _core._dbg_log("[PHONE TABLETTE] mode "
+                                + ("tablette" if on else "telephone"))
+            except Exception: pass
+
+    # [0.5 06/12] Premier plan Windows de la tablette
+    def _tablette_premier_plan(self):
+        """Met la tablette au premier plan Windows et retient la fenetre
+        qui l'avait (Star Citizen), pour la lui rendre en sortant."""
+        avant = self._win32_premier_plan_actuel()
+        if avant and not self._win32_est_a_nous(avant):
+            self._fg_avant_tablette = avant
+        self._win32_force_foreground()
+        try:
+            self.activateWindow()
+            self.raise_()
+        except Exception:
+            pass
+
+    def _rendre_premier_plan(self):
+        """Rend le premier plan a la fenetre qui l'avait avant la tablette,
+        si elle existe encore et si c'est toujours nous qui l'avons (le
+        joueur n'est pas alle ailleurs entre-temps)."""
+        hwnd = getattr(self, "_fg_avant_tablette", None)
+        self._fg_avant_tablette = None
+        if not hwnd:
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            if not user32.IsWindow(ctypes.c_void_p(hwnd)):
+                return
+            actuel = self._win32_premier_plan_actuel()
+            if actuel and not self._win32_est_a_nous(actuel):
+                return
+            kernel32 = ctypes.windll.kernel32
+            tid = user32.GetWindowThreadProcessId(ctypes.c_void_p(actuel), None) if actuel else 0
+            cur = kernel32.GetCurrentThreadId()
+            attache = bool(tid and tid != cur and user32.AttachThreadInput(cur, tid, True))
+            try:
+                user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
+            finally:
+                if attache:
+                    user32.AttachThreadInput(cur, tid, False)
+            if _CORE_AVAILABLE:
+                try: _core._dbg_log("[PHONE TABLETTE] premier plan rendu")
+                except Exception: pass
+        except Exception as e:
+            if _CORE_AVAILABLE:
+                try: _core._dbg_log(f"[PHONE TABLETTE] premier plan non rendu : {e}")
+                except Exception: pass
+
+    @staticmethod
+    def _win32_premier_plan_actuel():
+        if not sys.platform.startswith("win"):
+            return 0
+        try:
+            import ctypes
+            return int(ctypes.windll.user32.GetForegroundWindow() or 0)
+        except Exception:
+            return 0
+
+    @staticmethod
+    def _win32_est_a_nous(hwnd):
+        """La fenetre appartient-elle a ce processus (overlay, Star Map...) ?"""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            pid = wintypes.DWORD(0)
+            ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+            return pid.value == os.getpid()
+        except Exception:
+            return False
+
     def paintEvent(self, ev):
         p = QPainter(self)
+        if self.est_tablette():
+            self._tablette.dessiner(p)       # [0.5] cadre de la tablette
+            p.end()
+            return
         p.setRenderHint(QPainter.Antialiasing, True)
         w, h = self._body_w, self._body_h
 
@@ -12221,6 +13162,8 @@ class PhoneOverlayWindow(QWidget):
         Note : avant v0.2.0 dev, c'etait 75% mais retours utilisateurs
         sur 1080p et 2K ultrawide trouvaient le telephone trop a gauche.
         85% donne une marge a droite ~ 1/3 a 1/2 de la largeur du tel."""
+        if self.est_tablette():
+            return self._tablette.position()   # [0.5] centree, fixe
         screen = QGuiApplication.primaryScreen()
         try:
             geo = screen.availableGeometry()
@@ -12243,6 +13186,10 @@ class PhoneOverlayWindow(QWidget):
         (400ms, easing doux). Si deja visible, ne fait rien."""
         if self._visible_state:
             return
+        # [0.5] F6 ouvre toujours le telephone, jamais la tablette ;
+        # Alt+F6 la donne ensuite (Kainan, 04/12).
+        if self.est_tablette():
+            self.set_tablette(False)
         self._visible_state = True
         final = self._final_pos()
         screen = QGuiApplication.primaryScreen()
@@ -12276,6 +13223,8 @@ class PhoneOverlayWindow(QWidget):
         if not self._visible_state:
             return
         self._visible_state = False
+        # [0.5 06/12] Fermeture en tablette : le premier plan revient a SC.
+        self._rendre_premier_plan()
         # [v0.3] Mettre l'app courante en pause a la fermeture du telephone
         # (sinon un jeu continuerait de ticker fenetre cachee : son QTimer
         # n'est pas arrete par le simple hide de la fenetre parente).
@@ -12708,6 +13657,18 @@ class MainWindow(QMainWindow):
             self._update_displayinfo_mask
         )
         self._displayinfo_mask_timer.start()
+
+        # [BUILD 81 21/11/2026] Biometrie partagee au canal : lecture de la
+        # telemetrie du jeu et envoi au serveur, seulement si la case
+        # « Partager ma biometrie » est cochee (cf. _bio_tick).
+        self._bio_lecteur = None
+        self._bio_envoi = _TEL.Envoi() if _TEL is not None else None
+        self._bio_annonce = False
+        self._bio_statut_affiche = None
+        self._bio_timer = QTimer(self)
+        self._bio_timer.setInterval(500)
+        self._bio_timer.timeout.connect(self._bio_tick)
+        self._bio_timer.start()
 
         # v0.2 alpha 055 : machine d'etat clavier qui detecte la mobiglass
         # (F1/F2/F11) et le menu options (Echap) pour cacher le masque
@@ -13428,6 +14389,55 @@ class MainWindow(QMainWindow):
         # v_upd.addWidget(self.btn_check_update)
         # v_left.addWidget(gb_upd)
 
+        # [BUILD 81 21/11/2026] Biometrie partagee au canal radio.
+        gb_bio = QGroupBox("Biometrie (telemetrie Star Citizen)")
+        gb_bio.setStyleSheet("QGroupBox { font-weight: bold; padding-top: 14px; }")
+        v_bio = QVBoxLayout(gb_bio)
+        v_bio.setSpacing(6)
+        self.cb_bio_partage = QCheckBox(
+            "Partager ma biometrie avec mon canal radio")
+        self.cb_bio_partage.setToolTip(
+            "Vie et rythme cardiaque, lus dans le jeu,\n"
+            "envoyes aux seuls membres de votre canal radio. Le serveur ne\n"
+            "les conserve pas et ne les montre pas aux administrateurs.")
+        self.cb_bio_partage.setChecked(bool(self._cfg.get("bio_partage", False)))
+        self.cb_bio_partage.toggled.connect(self._on_bio_partage_toggled)
+        if _TEL is None or not _TEL.DISPONIBLE:
+            self.cb_bio_partage.setEnabled(False)
+        v_bio.addWidget(self.cb_bio_partage)
+        lbl_bio_info = QLabel(
+            "Les membres du canal qui partagent s'affichent dans l'overlay "
+            "« biometrie » (a activer avec OVERLAY EDITION). Star Citizen "
+            "doit avoir sa telemetrie activee dans user.cfg.")
+        lbl_bio_info.setWordWrap(True)
+        lbl_bio_info.setStyleSheet("color: #888; font-size: 9pt;")
+        v_bio.addWidget(lbl_bio_info)
+        self.lbl_bio_cfg = QLabel("")
+        self.lbl_bio_cfg.setWordWrap(True)
+        self.lbl_bio_cfg.setStyleSheet("color: #c9d1d9; font-size: 9pt;")
+        v_bio.addWidget(self.lbl_bio_cfg)
+        h_bio = QHBoxLayout()
+        self.btn_bio_cfg_on = QPushButton("Activer dans user.cfg")
+        self.btn_bio_cfg_on.clicked.connect(self._on_bio_cfg_activer)
+        self.btn_bio_cfg_off = QPushButton("Retirer de user.cfg")
+        self.btn_bio_cfg_off.clicked.connect(self._on_bio_cfg_retirer)
+        h_bio.addWidget(self.btn_bio_cfg_on)
+        h_bio.addWidget(self.btn_bio_cfg_off)
+        v_bio.addLayout(h_bio)
+        self.lbl_bio_statut = QLabel("")
+        self.lbl_bio_statut.setWordWrap(True)
+        v_bio.addWidget(self.lbl_bio_statut)
+        if _TEL is None:
+            self.btn_bio_cfg_on.setEnabled(False)
+            self.btn_bio_cfg_off.setEnabled(False)
+            self.lbl_bio_cfg.setText(
+                "Module circusvoip_telemetrie absent de cette installation.")
+        else:
+            self._bio_maj_cfg_label()
+        self._bio_statut_affiche = None
+        self._bio_maj_statut()
+        v_left.addWidget(gb_bio)
+
         v_left.addStretch(1)
         cols.addWidget(col_left, stretch=1)
 
@@ -13447,34 +14457,9 @@ class MainWindow(QMainWindow):
         v_ocr = QVBoxLayout(gb_ocr)
         v_ocr.setSpacing(8)
 
-        self.cb_ocr_force_cpu = QCheckBox("Forcer le mode CPU pour l'OCR (au lieu du GPU)")
-        # Etat initial depuis la config client1 si dispo, sinon false
-        force_cpu = False
-        if _CORE_AVAILABLE:
-            try:
-                core_cfg = _core._load_client_cfg()
-                force_cpu = bool(core_cfg.get("ocr_force_cpu", False))
-            except Exception:
-                pass
-        else:
-            force_cpu = bool(self._cfg.get("ocr_force_cpu", False))
-        self.cb_ocr_force_cpu.setChecked(force_cpu)
-        self.cb_ocr_force_cpu.toggled.connect(self._on_ocr_force_cpu_toggled)
-        v_ocr.addWidget(self.cb_ocr_force_cpu)
-
-        self.lbl_ocr_mode_info = QLabel("")
-        self.lbl_ocr_mode_info.setStyleSheet("color: #888; font-size: 9pt;")
-        self.lbl_ocr_mode_info.setWordWrap(True)
-        self._refresh_ocr_mode_info()
-        v_ocr.addWidget(self.lbl_ocr_mode_info)
-
-        # Separateur visuel avant le masque DisplayInfo : sujet different
-        # (rendu graphique a l'ecran, vs choix CPU/GPU pour le moteur OCR).
-        sep_ocr = QFrame()
-        sep_ocr.setFrameShape(QFrame.HLine)
-        sep_ocr.setFrameShadow(QFrame.Sunken)
-        sep_ocr.setStyleSheet("color: #444;")
-        v_ocr.addWidget(sep_ocr)
+        # [0.5] Case « Forcer le mode CPU » retiree : elle etait sans
+        # effet (revue du 28/11, point 1), et le moteur tourne maintenant
+        # dans le service OCR.
 
         # Case masque DisplayInfo (v0.2, feature 3). Coche -> un rectangle
         # noir opaque s'affiche sur la zone DisplayInfo SC quand l'OCR
@@ -13633,7 +14618,10 @@ class MainWindow(QMainWindow):
         v_zone.addWidget(self.lbl_zone_info)
 
         h_zone_btns = QHBoxLayout()
-        self.btn_zone_recalc = QPushButton("Recalculer auto")
+        self.btn_zone_recalc = QPushButton("Recherche automatique")
+        self.btn_zone_recalc.setToolTip(
+            "Le service OCR cherche la ligne Zone: du HUD sur tous les "
+            "ecrans. A faire en jeu, HUD visible.")
         self.btn_zone_recalc.clicked.connect(self._on_zone_recalc)
         h_zone_btns.addWidget(self.btn_zone_recalc)
         # Bouton calibration manuelle
@@ -13644,6 +14632,13 @@ class MainWindow(QMainWindow):
         v_zone.addLayout(h_zone_btns)
 
         self._refresh_zone_info()
+        # [0.5] La zone vient du service OCR (le core la recopie toutes
+        # les 5 s), et les boutons dependent du moteur, connu seulement
+        # quand le service repond : rafraichi toutes les 2 s.
+        self._zone_info_timer = QTimer(self)
+        self._zone_info_timer.setInterval(2000)
+        self._zone_info_timer.timeout.connect(self._refresh_zone_info)
+        self._zone_info_timer.start()
 
         v_right.addWidget(gb_zone)
 
@@ -13976,6 +14971,31 @@ class MainWindow(QMainWindow):
         out.sort(key=lambda e: e.get("ts", 0.0), reverse=True)
         return out
 
+    def _phone_supprimer_conversation(self, numero: str) -> bool:
+        """[0.5 04/12] Efface une conversation DIRECTE de ce PC :
+        messages, brouillon, non-lus (Kainan).
+
+        Rien n'est envoye au serveur : le correspondant garde sa copie,
+        et un nouveau message de sa part recree la conversation. Un
+        groupe ne passe pas par ici : il se quitte (groupe_quitter), et
+        sa conversation est purgee a la reponse du serveur.
+        """
+        cle = str(numero or "")
+        if not cle or (_GRP is not None and _GRP.est_cle_groupe(cle)):
+            return False
+        try:
+            convos = self._phone_messages.setdefault("conversations", {})
+            if convos.pop(cle, None) is None:
+                return False
+            _phone_save_messages(self._phone_messages)
+            self._phone_log(f"[MESSAGERIE] Conversation supprimée : {cle}")
+        except Exception as e:
+            self._on_log(f"[MESSAGERIE] suppression KO : {e}")
+            return False
+        # Liste de la Messagerie et pastille de l'accueil.
+        self._phone_refresh_overlay_contacts()
+        return True
+
     def _phone_open_conversation(self, numero: str):
         """Ouvre l'ecran de conversation existant pour un numero."""
         self._on_phone_overlay_message(str(numero or ""))
@@ -14020,6 +15040,10 @@ class MainWindow(QMainWindow):
                     reste = reste[len(PHONE_SYS_PREFIX):]
                 if reste.startswith(PHONE_GRP_AUTEUR):
                     fin = reste.find(PHONE_GRP_FIN)
+                    # [STAR MAP 06/12] Marqueur partage : la bulle garde le
+                    # NUMERO (« partagé par » le retient) et cherche le nom.
+                    if fin > 0 and reste[fin + 1:].lstrip().startswith(PHONE_MARQ_PREFIX):
+                        fin = -1
                     if fin > 0:
                         num = reste[len(PHONE_GRP_AUTEUR):fin]
                         nom = self._phone_afficher(num)
@@ -14881,7 +15905,7 @@ class MainWindow(QMainWindow):
         if ov.is_open():
             ov.hide_animated()
         else:
-            self._phone_refresh_overlay_contacts()
+            self._phone_refresh_overlay_contacts(inclure_jeux=True)
             # Choix de l'ecran initial selon l'etat d'appel.
             st = getattr(self, "_phone_state", "idle")
             # [RP 04/08/2026] C'ETAIT LE BUG. On lisait ici _phone_peer,
@@ -14903,9 +15927,22 @@ class MainWindow(QMainWindow):
                 ov.show_screen_home()
             ov.show_animated()
 
-    def _phone_refresh_overlay_contacts(self):
+    def _phone_refresh_overlay_contacts(self, inclure_jeux: bool = False):
         """[NETTOYAGE 02/08/2026] Ne fait plus que rafraichir l'app
         affichee et le badge d'accueil.
+
+        [BUILD 81 14/11/2026] `inclure_jeux`. Cette methode rappelle
+        on_show() sur l'app affichee, quelle qu'elle soit. Pour une app a
+        liste (Contacts, Messagerie) c'est un rafraichissement. Pour un
+        JEU (CAPTURES_KEYBOARD), on_show() ramene au menu et QUITTE le
+        salon multijoueur : un message recu, une photo de profil ou un
+        joueur qui se deconnecte du serveur suffisaient donc a faire
+        abandonner la partie de Poker ou de Billard en cours -- et a la
+        fermer pour tout le monde si c'etait l'hote.
+        Par defaut les jeux sont donc laisses tranquilles. Seule
+        l'ouverture du telephone (_phone_toggle_overlay) passe True : le
+        telephone s'ouvre sur l'accueil, le jeu n'est plus affiche, et
+        son on_show() est alors ce qui libere le salon cote serveur.
 
         Reconstruisait la liste de l'ecran natif, supprime : chaque app
         reconstruit desormais la sienne dans on_show(). La methode est
@@ -14925,7 +15962,9 @@ class MainWindow(QMainWindow):
             if hasattr(ov, "set_home_msg_badge"):
                 ov.set_home_msg_badge(bool(non_lu))
             app = getattr(ov, "_current_app", None)
-            if app is not None and hasattr(app, "on_show"):
+            if (app is not None and hasattr(app, "on_show")
+                    and (inclure_jeux
+                         or not getattr(app, "CAPTURES_KEYBOARD", False))):
                 app.on_show()
         except Exception as e:
             self._on_log(f"[PHONE] refresh KO : {e}")
@@ -15067,7 +16106,7 @@ class MainWindow(QMainWindow):
                 self._phone_log(
                     "[GROUPES] Vous êtes seul dans ce groupe : "
                     "plus personne ne peut recevoir vos messages.")
-                return
+                return False
             _msg = {"type": "groupe_envoyer",
                     "id": _GRP.id_depuis_cle(target),
                     "body": body}
@@ -15116,6 +16155,9 @@ class MainWindow(QMainWindow):
         #    dans l'ecran convo), mais on rafraichit quand meme pour que la
         #    liste soit a jour des le prochain affichage.
         self._phone_refresh_overlay_contacts()
+        # [STAR MAP 06/12] Rendu au partage d'un marqueur (services.
+        # envoyer_message) : il dit au joueur si l'envoi a echoue.
+        return bool(ok)
 
     @Slot()
     def _on_phone_send_image(self, pseudo: str, path: str):
@@ -15355,7 +16397,7 @@ class MainWindow(QMainWindow):
             if ov is not None:
                 current_convo_open = (
                     ov.is_open()
-                    and ov._stack.currentWidget() is ov._page_convo
+                    and ov.conversation_a_l_ecran()      # [0.5] ou ancree
                     and getattr(ov, "_convo_pseudo", "") == sender
                 )
 
@@ -15936,6 +16978,12 @@ class MainWindow(QMainWindow):
         masques en page Parametres (ils ne servent a rien la-bas)."""
         if checked:
             self._refresh_zone_info()  # rafraichir au cas ou la zone a change
+            # [BUILD 81 21/11/2026] Le jeu a pu etre lance (ou installe)
+            # depuis le demarrage du client : on recherche son dossier.
+            try:
+                self._bio_maj_cfg_label()
+            except Exception:
+                pass
             self.stack.setCurrentWidget(self._page_settings)
             self.btn_settings.setText("RETOUR MENU")
             if hasattr(self, "_main_header_box"):
@@ -15945,55 +16993,6 @@ class MainWindow(QMainWindow):
             self.btn_settings.setText("PARAMETRES")
             if hasattr(self, "_main_header_box"):
                 self._main_header_box.setVisible(True)
-
-    @Slot(bool)
-    def _on_ocr_force_cpu_toggled(self, checked: bool):
-        """Toggle OCR force CPU : ecrit dans la config CLIENT1
-        (circusvoip_client_config.json) car c'est ce config-la que
-        circusvoip_client.py lit au demarrage pour decider GPU vs CPU.
-        Notre config client2 n'est pas lue par le code OCR du client1."""
-        if _CORE_AVAILABLE:
-            try:
-                core_cfg = _core._load_client_cfg()
-                core_cfg["ocr_force_cpu"] = checked
-                _core._save_client_cfg(core_cfg)
-                self._on_log(f"[OCR] force_cpu={checked} sauve dans "
-                             f"circusvoip_client_config.json")
-            except Exception as e:
-                self._on_log(f"[OCR] Echec ecriture config client1 : {e}")
-        # On garde aussi une copie dans notre config (au cas ou)
-        self._cfg["ocr_force_cpu"] = checked
-        _save_cfg(self._cfg)
-        self._refresh_ocr_mode_info()
-        QMessageBox.information(
-            self,
-            "CircusVOIP",
-            f"Mode OCR : {'CPU force' if checked else 'GPU (auto)'}\n\n"
-            "Le changement sera applique au prochain demarrage de "
-            "CircusVOIP (EasyOCR ne peut pas etre reinitialise a chaud).",
-        )
-
-    def _refresh_ocr_mode_info(self):
-        if not hasattr(self, "lbl_ocr_mode_info"):
-            return
-        if self.cb_ocr_force_cpu.isChecked():
-            self.lbl_ocr_mode_info.setText(
-                "Mode actuel : CPU (force).\n"
-                "Plus lent mais marche sans GPU ou avec GPU instable. "
-                "Effectif au prochain demarrage."
-            )
-            self.lbl_ocr_mode_info.setStyleSheet(
-                "color: #ffaa44; font-size: 9pt;"
-            )
-        else:
-            self.lbl_ocr_mode_info.setText(
-                "Mode actuel : GPU automatique.\n"
-                "Plus rapide. Si l'OCR plante ou que le GPU sature, "
-                "basculer en CPU."
-            )
-            self.lbl_ocr_mode_info.setStyleSheet(
-                "color: #88dd88; font-size: 9pt;"
-            )
 
     # ------------------------------------------------------------
     # Log audio RX detaille (diagnostic crackling, ajout 02/06/2026)
@@ -16120,6 +17119,218 @@ class MainWindow(QMainWindow):
                 self._on_displayinfo_mask_toggled(nouvel_etat)
         except Exception as e:
             self._on_log(f"[MASK] bascule par raccourci KO : {e}")
+
+    # ------------------------------------------------------------------
+    # [BUILD 81 21/11/2026] Biometrie partagee au canal
+    # ------------------------------------------------------------------
+    def _bio_log(self, msg: str):
+        """Journal sans toucher a l'interface : appele aussi depuis le
+        thread du lecteur de telemetrie."""
+        if _CORE_AVAILABLE:
+            try:
+                _core._dbg_log(msg)
+            except Exception:
+                pass
+
+    def _bio_tick(self):
+        """Toutes les 500 ms (thread graphique). Lit la derniere mesure et
+        l'envoie au serveur quand il faut (cf. _TEL.Envoi : changement
+        sensible, ou au moins toutes les 2 s). Le serveur la relaie aux
+        seuls membres du canal."""
+        if _TEL is None:
+            return
+        partage = bool(self._cfg.get("bio_partage", False))
+        if not partage:
+            if self._bio_lecteur is not None:
+                self._bio_annoncer_fin()
+                self._bio_lecteur.arreter()
+                self._bio_lecteur = None
+            self._bio_maj_statut()
+            return
+        if self._bio_lecteur is None:
+            self._bio_lecteur = _TEL.LecteurTelemetrie(log=self._bio_log)
+            self._bio_lecteur.demarrer()
+        self._bio_maj_statut()
+        if not (getattr(state, "connected", False)
+                and getattr(state, "my_channel", None)):
+            # Hors connexion ou sans canal : personne a qui envoyer. Le
+            # serveur ignorerait d'ailleurs un joueur sans canal.
+            self._bio_annonce = False
+            self._bio_envoi.reinitialiser()
+            return
+        mesure = self._bio_lecteur.instantane()
+        if mesure is None:
+            self._bio_annoncer_fin()        # plus de donnees du jeu
+            return
+        msg = _TEL.message_bio(mesure)
+        if self._bio_envoi.a_envoyer(msg) and _CORE_AVAILABLE:
+            self._bio_envoyer(msg)
+            self._bio_annonce = True
+
+    @staticmethod
+    def _bio_envoyer(msg: dict):
+        """_ws_send_safe attend jusqu'a 1 s l'accuse d'envoi : on ne le
+        fait pas dans le thread graphique, qui gelerait quand le reseau
+        rame. Un message perdu n'a pas d'importance (le suivant part au
+        plus tard 2 s apres)."""
+        threading.Thread(target=_core._ws_send_safe, args=(msg,),
+                         name="bio-envoi", daemon=True).start()
+
+    def _bio_annoncer_fin(self):
+        """Demande aux membres du canal d'effacer ma ligne tout de suite
+        (sinon elle disparait seule au bout de 5 s)."""
+        if self._bio_annonce and _CORE_AVAILABLE:
+            try:
+                self._bio_envoyer({"type": "bio", "stop": True})
+            except Exception:
+                pass
+        self._bio_annonce = False
+        if self._bio_envoi is not None:
+            self._bio_envoi.reinitialiser()
+
+    _BIO_STATUTS = {
+        "indisponible": "module grpcio absent : biometrie indisponible",
+        "arrete": "partage desactive (la telemetrie n'est pas lue)",
+        "attente": "en attente du jeu (rien sur 127.0.0.1:2942)",
+        "connecte": "jeu trouve, mais aucune donnee : verifiez le user.cfg "
+                    "puis relancez Star Citizen",
+        "actif": "donnees recues du jeu",
+    }
+
+    def _bio_maj_statut(self):
+        lbl = getattr(self, "lbl_bio_statut", None)
+        if lbl is None:
+            return
+        lecteur = getattr(self, "_bio_lecteur", None)
+        if _TEL is None:
+            statut = "indisponible"
+        elif lecteur is None:
+            statut = "indisponible" if not _TEL.DISPONIBLE else "arrete"
+        else:
+            statut = lecteur.statut
+        if statut == getattr(self, "_bio_statut_affiche", None):
+            return
+        self._bio_statut_affiche = statut
+        couleur = {"actif": "#3fb950", "connecte": "#d29922",
+                   "attente": "#d29922"}.get(statut, "#888")
+        lbl.setText("Telemetrie : " + self._BIO_STATUTS.get(statut, statut))
+        lbl.setStyleSheet(f"color: {couleur}; font-size: 9pt;")
+
+    def _bio_dossier_canal(self):
+        """Dossier du canal de jeu (LIVE, PTU...) ou Star Citizen lit
+        user.cfg : jeu en cours, puis chemin de Game.log enregistre, puis
+        chemins habituels (Game.log, sinon executable ; LIVE d'abord)."""
+        if _TEL is None:
+            return None
+        # Le jeu EN COURS passe en premier : c'est lui qui lira user.cfg.
+        # (Un chemin de Game.log enregistre vers LIVE ne doit pas faire
+        # ecrire dans LIVE quand on joue sur le PTU.)
+        try:
+            import psutil
+            for proc in psutil.process_iter(["name", "exe"]):
+                nom = (proc.info.get("name") or "").lower()
+                if nom == "starcitizen.exe" and proc.info.get("exe"):
+                    d = Path(proc.info["exe"]).parent.parent
+                    if d.is_dir():
+                        return d
+        except Exception:
+            pass
+        try:
+            if _CORE_AVAILABLE:
+                force = _core._load_client_cfg().get("gamelog_path")
+                d = _TEL.dossier_canal(force) if force else None
+                if d is not None:
+                    return d
+        except Exception:
+            pass
+        try:
+            if _CORE_AVAILABLE:
+                d = _TEL.dossier_canal(_core._find_gamelog())
+                if d is not None:
+                    return d
+        except Exception:
+            pass
+        # Jeu installe mais jamais lance : pas encore de Game.log. On
+        # cherche alors le dossier du canal par son executable, dans les
+        # memes emplacements habituels (LIVE en premier).
+        try:
+            if _CORE_AVAILABLE:
+                vus = set()
+                for chemin in _core._GAMELOG_POSSIBLE_PATHS:
+                    d = Path(chemin).parent
+                    if d in vus:
+                        continue
+                    vus.add(d)
+                    if (d / "Bin64" / "StarCitizen.exe").is_file():
+                        return d
+        except Exception:
+            pass
+        return None
+
+    def _bio_maj_cfg_label(self):
+        lbl = getattr(self, "lbl_bio_cfg", None)
+        if lbl is None or _TEL is None:
+            return
+        d = self._bio_dossier_canal()
+        actif = False
+        if d is None:
+            texte = ("Dossier du jeu introuvable : lancez Star Citizen puis "
+                     "rouvrez les Parametres.")
+        else:
+            etat = _TEL.etat_user_cfg(d)
+            actif = etat == _TEL.CFG_ACTIF
+            texte = {
+                _TEL.CFG_ABSENT: "pas de user.cfg",
+                _TEL.CFG_SANS_LIGNE: "user.cfg sans la ligne de telemetrie",
+                _TEL.CFG_ACTIF: "telemetrie activee dans user.cfg",
+                _TEL.CFG_INACTIF: "telemetrie desactivee dans user.cfg",
+            }.get(etat, etat)
+            texte = f"{d.name} ({d}) : {texte}"
+        var = _TEL.etat_variable_windows()
+        texte += ("\nVariable Windows GRPC_CLIENT_SERVER_ENABLED : "
+                  + (f"presente ({var})" if var else "absente"))
+        lbl.setText(texte)
+        if hasattr(self, "btn_bio_cfg_on"):
+            self.btn_bio_cfg_on.setEnabled(d is not None and not actif)
+            self.btn_bio_cfg_off.setEnabled(d is not None)
+
+    @Slot(bool)
+    def _on_bio_partage_toggled(self, checked: bool):
+        self._cfg["bio_partage"] = bool(checked)
+        _save_cfg(self._cfg)
+        self._on_log(f"[BIO] partage de ma biometrie = {checked}")
+        self._bio_tick()
+
+    def _on_bio_cfg_activer(self):
+        d = self._bio_dossier_canal()
+        if d is None or _TEL is None:
+            return
+        try:
+            msg = _TEL.activer_user_cfg(d)
+        except OSError as e:
+            QMessageBox.warning(self, "user.cfg",
+                                f"Impossible d'ecrire user.cfg :\n{e}")
+            return
+        self._on_log(f"[BIO] {msg}")
+        self._bio_maj_cfg_label()
+        QMessageBox.information(
+            self, "user.cfg",
+            msg + "\n\nRelancez Star Citizen pour que le reglage soit lu."
+                  "\nL'original est garde dans user.cfg.avant_circusvoip.")
+
+    def _on_bio_cfg_retirer(self):
+        d = self._bio_dossier_canal()
+        if d is None or _TEL is None:
+            return
+        try:
+            msg = _TEL.retirer_user_cfg(d)
+        except OSError as e:
+            QMessageBox.warning(self, "user.cfg",
+                                f"Impossible de modifier user.cfg :\n{e}")
+            return
+        self._on_log(f"[BIO] {msg}")
+        self._bio_maj_cfg_label()
+        QMessageBox.information(self, "user.cfg", msg)
 
     @Slot(bool)
     def _on_displayinfo_mask_toggled(self, checked: bool):
@@ -16472,118 +17683,113 @@ class MainWindow(QMainWindow):
                 except Exception:
                     pass
 
+    def _service_ocr_ui(self):
+        """Le lien avec le service OCR (celui du core), ou None."""
+        if not _CORE_AVAILABLE:
+            return None
+        try:
+            return _core._service_ocr()
+        except Exception:
+            return None
+
+    def _zone_source_cfg(self):
+        """zone_source de la config ("manuel", "auto"), lu une fois : le
+        rafraichissement tourne toutes les 2 s."""
+        if not hasattr(self, "_zone_source_cache"):
+            try:
+                self._zone_source_cache = (
+                    _core._load_client_cfg() or {}).get("zone_source")
+            except Exception:
+                self._zone_source_cache = None
+        return self._zone_source_cache
+
+    def _sauver_zone_cfg(self, source, zone=None):
+        """Retient le choix du joueur. Le service relit une zone "manuel"
+        a son lancement ; "auto" l'en empeche."""
+        self._zone_source_cache = source
+        try:
+            core_cfg = _core._load_client_cfg()
+            core_cfg["zone_source"] = source
+            if zone is not None:
+                core_cfg["zone_coords"] = dict(zone)
+            _core._save_client_cfg(core_cfg)
+        except Exception as e:
+            self._on_log(f"[OCR] Echec ecriture config : {e}")
+
     def _refresh_zone_info(self):
-        """Met a jour le label d'info zone OCR avec la zone actuelle."""
+        """Zone lue par le service OCR, et boutons de calibration.
+
+        [0.5] Le client ne calcule plus la zone : le service la trouve
+        (EasyOCR) ou la connait (Circus OCR), et le core la recopie dans
+        state.zone_coords. Les boutons ne sont montres qu'avec le service
+        EasyOCR de CircusVOIP : la calibration disparaitra avec lui.
+        """
         if not hasattr(self, "lbl_zone_info"):
             return
+        svc = self._service_ocr_ui()
+        easy = bool(svc is not None and svc.est_easyocr())
+        for b in (getattr(self, "btn_zone_recalc", None),
+                  getattr(self, "btn_zone_manual", None)):
+            if b is not None:
+                b.setVisible(easy)
+        if svc is None:
+            entete = "Service OCR indisponible."
+        elif svc.etat != "pret":
+            entete = "Service OCR : demarrage..."
+        elif easy:
+            entete = ("Service EasyOCR de CircusVOIP, zone "
+                      + ("calibree a la main."
+                         if self._zone_source_cfg() == "manuel"
+                         else "automatique."))
+        else:
+            entete = f"Circus OCR ({svc.modele}) : rien a regler."
         z = getattr(state, "zone_coords", None)
-        if not z:
-            self.lbl_zone_info.setText("Zone non initialisee.")
-            return
         try:
-            txt = (f"Position : ({z['left']}, {z['top']})\n"
-                   f"Taille   : {z['width']} x {z['height']} px\n"
-                   f"Gamma    : {z.get('gamma', 0.5)}")
-            self.lbl_zone_info.setText(txt)
+            if z:
+                detail = (f"Position : ({z['left']}, {z['top']})\n"
+                          f"Taille   : {z['width']} x {z['height']} px")
+            else:
+                detail = "Zone pas encore connue."
         except Exception as e:
-            self.lbl_zone_info.setText(f"(zone illisible : {e})")
+            detail = f"(zone illisible : {e})"
+        self.lbl_zone_info.setText(entete + "\n" + detail)
 
     @Slot()
     def _on_zone_recalc(self):
-        """Recalcule la zone via auto_ocr_zone() apres avoir demande a
-        l'utilisateur sur quel ecran tourne Star Citizen.
-        Reproduit le comportement de _auto_zone du client1 (ligne 9623+).
-        Sur 1 ecran : pas de question, calcule directement."""
-        if not _CORE_AVAILABLE:
-            QMessageBox.warning(self, "CircusVOIP",
-                                "Module client1 non disponible.")
-            return
-        try:
-            mons = _sco.list_monitors()
-        except Exception as e:
-            QMessageBox.critical(self, "CircusVOIP",
-                                 f"Impossible de lister les ecrans : {e}")
-            return
-        if not mons:
-            QMessageBox.warning(self, "CircusVOIP",
-                                "Aucun ecran detecte.")
-            return
-        if len(mons) == 1:
-            # Un seul ecran : skip le picker
-            self._apply_auto_zone(mons[0])
-            return
+        """Recherche automatique de la zone par le service EasyOCR.
 
-        # Plusieurs ecrans : demander a l'utilisateur via MonitorPicker
-        # On reutilise le flow existant mais avec un callback qui appelle
-        # auto_ocr_zone(mon) au lieu d'ouvrir un selecteur de region.
-        try:
-            self.hide()
-        except Exception:
-            pass
-        self._auto_zone_pickers = []
-        for i, mon in enumerate(mons):
-            picker = MonitorPickerWindow(mon, i, len(mons))
-            picker.sig_picked.connect(self._on_auto_zone_monitor_picked)
-            picker.show()
-            self._auto_zone_pickers.append(picker)
-
-    @Slot(object)
-    def _on_auto_zone_monitor_picked(self, mon):
-        # Fermer tous les pickers
-        for p in getattr(self, "_auto_zone_pickers", []):
-            try:
-                p.close()
-            except Exception:
-                pass
-        self._auto_zone_pickers = []
-        try:
-            self.show()
-        except Exception:
-            pass
-        if mon is None:
-            self._on_log("[OCR] Recalcul auto annule")
+        [0.5] Plus de choix d'ecran : le detecteur du 28/11 cherche la
+        ligne Zone: sur tous les ecrans. S'il ne la trouve pas (HUD cache,
+        pas en jeu), le service garde la zone courante et reessaie.
+        """
+        svc = self._service_ocr_ui()
+        if svc is None or not svc.est_easyocr():
             return
-        self._apply_auto_zone(mon)
-
-    def _apply_auto_zone(self, mon: dict):
-        """Calcule auto_ocr_zone(mon) et applique."""
-        try:
-            new_zone = _sco.auto_ocr_zone(mon)
-            state.zone_coords = new_zone
-            self._on_log(f"[OCR] Zone auto recalculee sur ecran "
-                         f"{mon['width']}x{mon['height']} : "
-                         f"{new_zone['width']}x{new_zone['height']} a "
-                         f"({new_zone['left']},{new_zone['top']})")
-            # Sauver dans le config client1 comme le fait _auto_zone du client1
-            try:
-                core_cfg = _core._load_client_cfg()
-                core_cfg["zone_coords"] = new_zone
-                core_cfg["zone_source"] = "auto"
-                _core._save_client_cfg(core_cfg)
-            except Exception as e:
-                self._on_log(f"[OCR] Echec ecriture config client1 : {e}")
-            self._refresh_zone_info()
-            QMessageBox.information(
-                self,
-                "CircusVOIP",
-                f"Nouvelle zone : {new_zone['width']}x{new_zone['height']} "
-                f"a ({new_zone['left']},{new_zone['top']})\n\n"
-                "L'OCR utilisera cette zone immediatement, pas besoin de "
-                "redemarrer."
-            )
-        except Exception as e:
-            QMessageBox.critical(self, "CircusVOIP", f"Echec : {e}")
+        if not svc.zone_auto():
+            QMessageBox.warning(
+                self, "CircusVOIP",
+                "Le service OCR ne repond pas. Reessayez dans quelques "
+                "secondes.")
+            return
+        self._sauver_zone_cfg("auto")
+        self._on_log("[OCR] recherche automatique de la zone demandee "
+                     "au service")
+        self._refresh_zone_info()
+        QMessageBox.information(
+            self, "CircusVOIP",
+            "Le service OCR cherche la ligne Zone: sur tous vos ecrans.\n\n"
+            "Restez en jeu, HUD visible : la zone se met a jour d'elle-meme "
+            "des qu'elle est trouvee.")
 
     @Slot()
     def _on_zone_calibrate_manual(self):
         """Lance le flow de calibration manuelle :
         1. Si plus d'un ecran -> picker bleu sur chaque ecran
         2. Sur l'ecran choisi : selecteur noir avec rectangle a tracer
-        3. Sauve la zone dans state.zone_coords + dans les 2 configs."""
-        if not _CORE_AVAILABLE:
-            QMessageBox.warning(self, "CircusVOIP",
-                                "Module client1 non disponible, "
-                                "calibration impossible.")
+        3. Envoie la zone au service EasyOCR et la garde dans la config.
+        [0.5] Propre au service EasyOCR : disparaitra avec lui."""
+        svc = self._service_ocr_ui()
+        if svc is None or not svc.est_easyocr():
             return
         # Garder une ref pour eviter le garbage collect du QObject
         self._calib_flow = CalibrationFlow(self)
@@ -16598,33 +17804,29 @@ class MainWindow(QMainWindow):
         if zone is None:
             self._on_log("[OCR] Calibration manuelle annulee")
             return
-        try:
-            state.zone_coords = zone
-            self._on_log(f"[OCR] Zone calibree manuellement : "
-                         f"{zone['width']}x{zone['height']} a "
-                         f"({zone['left']},{zone['top']}) gamma={zone.get('gamma', 0.5)}")
-            # Sauvegarder dans le config CLIENT1 (c'est lui qui est lu au
-            # demarrage de l'OCR via _load_client_cfg). On preserve aussi
-            # zone_source = "manuel" comme le client1 le fait.
-            try:
-                core_cfg = _core._load_client_cfg()
-                core_cfg["zone_coords"] = zone
-                core_cfg["zone_source"] = "manuel"
-                _core._save_client_cfg(core_cfg)
-                self._on_log("[OCR] Zone sauvee dans circusvoip_client_config.json")
-            except Exception as e:
-                self._on_log(f"[OCR] Echec ecriture config client1 : {e}")
-            self._refresh_zone_info()
+        svc = self._service_ocr_ui()
+        envoyee = bool(svc is not None and svc.zone_manuelle(zone))
+        # Gardee dans la config meme si le service n'a pas repondu : il la
+        # relit a son lancement.
+        self._sauver_zone_cfg("manuel", zone)
+        state.zone_coords = dict(zone)
+        self._on_log(f"[OCR] Zone calibree manuellement : "
+                     f"{zone['width']}x{zone['height']} a "
+                     f"({zone['left']},{zone['top']}) "
+                     f"gamma={zone.get('gamma', 0.5)}"
+                     + ("" if envoyee else " -- service OCR injoignable"))
+        self._refresh_zone_info()
+        if envoyee:
             QMessageBox.information(
-                self,
-                "CircusVOIP",
+                self, "CircusVOIP",
                 f"Zone calibree : {zone['width']}x{zone['height']} a "
                 f"({zone['left']},{zone['top']})\n\n"
-                "L'OCR utilisera cette zone immediatement."
-            )
-        except Exception as e:
-            QMessageBox.critical(self, "CircusVOIP",
-                                 f"Echec sauvegarde calibration : {e}")
+                "Le service OCR la lit des maintenant.")
+        else:
+            QMessageBox.warning(
+                self, "CircusVOIP",
+                "Zone sauvee, mais le service OCR ne repond pas : elle sera "
+                "prise a son prochain demarrage.")
 
     # ------------------------------------------------------------------
     # Radio PTT + Mode RP + Helmet detection
@@ -16741,6 +17943,11 @@ class MainWindow(QMainWindow):
     def _on_hotkey_phone_speaker(self):
         self._sig_hotkey.emit("phone_speaker")
 
+    def _on_hotkey_phone_tablet(self):
+        try: _core._dbg_log("[HOTKEY] phone_tablet (thread pynput)")
+        except Exception: pass
+        self._sig_hotkey.emit("phone_tablet")
+
     # Actions executees dans le thread Qt apres dispatch.
     def _do_phone_open(self):
         """Raccourci 'ouvrir telephone' : actif partout. Toggle l'overlay."""
@@ -16748,6 +17955,22 @@ class MainWindow(QMainWindow):
             self._phone_toggle_overlay()
         except Exception as e:
             self._on_log(f"[PHONE] hotkey open KO : {e}")
+
+    def _do_phone_tablet(self):
+        """[0.5] Alt + touche d'ouverture : bascule telephone <-> tablette,
+        appareil ouvert seulement. Ferme ou camera ouverte : rien (la
+        tablette ne s'ouvre jamais en premier, Kainan 04/12)."""
+        try:
+            ov = self._phone_ensure_overlay()
+            if ov is None or not hasattr(ov, "set_tablette"):
+                return
+            pw = getattr(ov, "_photo_window", None)
+            if pw is not None and pw.isVisible():
+                return
+            if ov.is_open():
+                ov.set_tablette(not ov.est_tablette())
+        except Exception as e:
+            self._on_log(f"[PHONE] hotkey tablette KO : {e}")
 
     def _do_phone_accept(self):
         """Raccourci 'decrocher' : actif uniquement en appel entrant."""
@@ -16820,6 +18043,7 @@ class MainWindow(QMainWindow):
             "phone_decline": self._do_phone_decline,
             "phone_mute":    self._do_phone_mute,
             "phone_speaker": self._do_phone_speaker,
+            "phone_tablet":  self._do_phone_tablet,    # [0.5]
         }
         action = actions.get(name)
         if action is not None:
@@ -19867,55 +21091,16 @@ class MainWindow(QMainWindow):
     # Init zone OCR
     # ------------------------------------------------------------------
     def _init_zone_ocr(self):
-        """Initialise state.zone_coords pour l'OCR. Lit la zone calibree
-        sauvegardee dans la config (circusvoip_client_config.json) en
-        LECTURE SEULE pour ne pas casser ses donnees.
-        Si pas de zone sauvee, calcule une zone auto via auto_ocr_zone()."""
-        if not _SCO_AVAILABLE:
+        """[0.5] Le client ne calcule plus de zone au demarrage : le service
+        OCR la trouve (EasyOCR) ou la connait (Circus OCR), et le core la
+        recopie dans state.zone_coords des qu'il le joint. On lance juste le
+        service ici, pour qu'il charge son moteur au plus tot."""
+        if not _CORE_AVAILABLE:
             return
         try:
-            try:
-                mons = _sco.list_monitors()
-            except Exception as e:
-                self._on_log(f"[OCR] list_monitors KO : {e}")
-                mons = []
-
-            # 1. Tenter de lire la zone depuis le config (via core qui
-            # utilise le meme fichier circusvoip_client_config.json)
-            saved_zone = None
-            if _CORE_AVAILABLE:
-                try:
-                    core_cfg = _core._load_client_cfg()
-                    saved_zone = core_cfg.get("zone_coords")
-                except Exception:
-                    saved_zone = None
-            if saved_zone and isinstance(saved_zone, dict):
-                z = saved_zone
-                ok = False
-                for mon in mons:
-                    m_right = mon["left"] + mon["width"]
-                    m_bottom = mon["top"] + mon["height"]
-                    if (mon["left"] <= z.get("left", 0) and
-                        z.get("left", 0) + z.get("width", 0) <= m_right and
-                        mon["top"] <= z.get("top", 0) and
-                        z.get("top", 0) + z.get("height", 0) <= m_bottom):
-                        ok = True
-                        break
-                if ok:
-                    state.zone_coords = saved_zone
-                    return
-                else:
-                    self._on_log("[OCR] Zone sauvee hors des ecrans connus, "
-                                 "fallback vers auto_ocr_zone")
-
-            # 2. Sinon : zone auto calculee depuis la resolution
-            state.zone_coords = _sco.auto_ocr_zone()
-            z = state.zone_coords
-            self._on_log(f"[OCR] Zone auto : "
-                         f"{z.get('width')}x{z.get('height')} "
-                         f"a ({z.get('left')},{z.get('top')})")
+            _core._service_ocr()
         except Exception as e:
-            self._on_log(f"[OCR] Init zone KO : {e}")
+            self._on_log(f"[OCR] service OCR : {e}")
 
     def _start_core_threads_if_needed(self, server_ip: str):
         """Au moment de la connexion : (re)demarre le WS audio.
@@ -20120,6 +21305,7 @@ class MainWindow(QMainWindow):
                 on_phone_decline = self._on_hotkey_phone_decline,
                 on_phone_mute    = self._on_hotkey_phone_mute,
                 on_phone_speaker = self._on_hotkey_phone_speaker,
+                on_phone_tablet  = self._on_hotkey_phone_tablet,   # [0.5]
             )
             self._on_log("[RADIO] set_toggle_callbacks OK")
         except Exception as e:
@@ -20162,8 +21348,8 @@ class MainWindow(QMainWindow):
             # boucle OCR (segfault torch/CUDA, deadlock GPU, etc.). Si l'OCR
             # ne tick plus depuis 15s, log un warning. Si plus de 30s, demande
             # au client de respawner le thread OCR via le callback.
-            # Quand l'OCR repart, declenche aussi un redemarrage des streams
-            # audio (les freezes CUDA bloquent aussi les callbacks sounddevice).
+            # [0.5] Plus de redemarrage audio : l'OCR tourne dans le service,
+            # un gel CUDA ne bloque plus les callbacks sounddevice.
             self._ocr_watchdog_thread = threading.Thread(
                 target=_core._ocr_watchdog_loop,
                 args=(self._core_shim,),
@@ -20646,6 +21832,62 @@ class MainWindow(QMainWindow):
                   f"DE LA SESSION =====\n").encode("utf-8")
         return entete + b"".join(morceaux)
 
+    def _journal_service_ocr(self, max_total=1024 * 1024):
+        """Journaux du service OCR ecrits pendant CETTE session, en octets
+        prets a etre concatenes au journal ; b"" s'il n'y en a pas (Circus
+        OCR, ou service jamais lance).
+
+        [0.5] Tous ceux de la session, pas seulement le dernier : un
+        service relance par son chien de garde ouvre un nouveau fichier, et
+        c'est l'ancien qui dit pourquoi il s'est arrete. Le plafond garde
+        les plus recents (la FIN de chacun s'il coupe) ; rendus dans l'ordre
+        chronologique.
+        """
+        import os
+        try:
+            import circusvoip_core as _core_js
+            dossier = getattr(_core_js, "_DEBUG_DIR", None)
+            _f = dossier / getattr(_core_js, "_log_filename", "")
+            depuis = os.path.getctime(str(_f)) if _f.exists() else None
+        except Exception:
+            return b""
+        if dossier is None or not os.path.isdir(str(dossier)):
+            return b""
+        fichiers = []
+        for nom in os.listdir(str(dossier)):
+            if not (nom.startswith("ocr_service_") and nom.endswith(".log")):
+                continue
+            chemin = os.path.join(str(dossier), nom)
+            try:
+                mtime = os.path.getmtime(chemin)
+            except OSError:
+                continue
+            if depuis is not None and mtime < depuis:
+                continue
+            fichiers.append((mtime, chemin, nom))
+        if not fichiers:
+            return b""
+        fichiers.sort(reverse=True)
+        morceaux, reste = [], max_total
+        for _mtime, chemin, nom in fichiers[:5]:
+            if reste <= 0:
+                break
+            try:
+                with open(chemin, "rb") as f:
+                    brut = f.read()
+            except OSError:
+                continue
+            if len(brut) > reste:
+                brut = brut[len(brut) - reste:]
+                _saut = brut.find(b"\n")
+                if 0 <= _saut < 4096:
+                    brut = brut[_saut + 1:]
+                brut = b"(debut coupe)\n" + brut
+            morceaux.append(f"\n\n===== JOURNAL DU SERVICE OCR : {nom} =====\n"
+                            .encode("utf-8") + brut)
+            reste -= len(brut)
+        return b"".join(reversed(morceaux))
+
     # ------------------------------------------------------------------
     # [LOGS JOUEURS 03/09/2026] File d'attente sur disque
     # ------------------------------------------------------------------
@@ -20861,6 +22103,13 @@ class MainWindow(QMainWindow):
                 brut += self._comptes_rendus_urgence()
             except Exception:
                 pass
+            # [0.5] La lecture de l'ecran se fait dans le service OCR :
+            # sans son journal, une position fausse ou absente ne
+            # s'explique plus. Sa part diminue avec la fenetre gardee.
+            try:
+                brut += self._journal_service_ocr(max(64 * 1024, garde // 4))
+            except Exception:
+                pass
             return len(brut), _b64.b64encode(
                 _gz.compress(brut, 9)).decode("ascii")
 
@@ -21035,6 +22284,16 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
 
+        # [0.5] Se desabonner du service OCR, APRES la remontee du
+        # journal (qui joint celui du service). Il s'arrete seul 60 s
+        # plus tard s'il n'a plus d'abonne : pas d'arret a distance, un
+        # autre outil peut s'en servir.
+        try:
+            if _CORE_AVAILABLE:
+                _core.arreter_service_ocr()
+        except Exception:
+            pass
+
         # 1. Sauvegarde geometry si user_resized
         try:
             # IMPORTANT : self._cfg a ete charge au boot de l'app. Pendant
@@ -21128,6 +22387,14 @@ class MainWindow(QMainWindow):
         try:
             if hasattr(self, "_overlay_manager"):
                 self._overlay_manager.close_all()
+        except Exception:
+            pass
+        # [BUILD 81 21/11/2026] Biometrie : arreter la lecture du jeu.
+        try:
+            if hasattr(self, "_bio_timer"):
+                self._bio_timer.stop()
+            if getattr(self, "_bio_lecteur", None) is not None:
+                self._bio_lecteur.arreter()
         except Exception:
             pass
         # v0.2 : fermer le masque DisplayInfo et stopper son timer
@@ -21337,10 +22604,13 @@ def main():
     # Activer la sauvegarde debug des images OCR si demande en CLI.
     # On le fait apres le _load_cfg (au cas ou la config ait un override)
     # mais avant la creation de MainWindow (qui demarre les threads OCR).
+    # [0.5] C'est le service OCR qui lit l'ecran, donc lui qui sauve les
+    # images : option transmise au service que le client lance (pas a
+    # un service deja en route, ni a Circus OCR).
     if debug_ocr:
         try:
-            import circusvoip_sc_ocr as _sco_dbg
-            _sco_dbg.enable_debug_screens(debug_dir)
+            import circusvoip_ocr_service as _svc_dbg
+            _svc_dbg.demander_images_debogage(debug_dir)
         except Exception as e:
             print(f"[BOOT] Impossible d'activer le debug OCR : {e}")
 

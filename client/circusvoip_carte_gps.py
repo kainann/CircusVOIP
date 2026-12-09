@@ -39,6 +39,24 @@ r_DisplayInfo 2 : N, NE, S, O retrouves a 2 degres pres, tete levee
     3,8 +- 0,7 degres pres sur 360 degres. CamDir est donc dans le repere de
     l'astre, meme dans un vaisseau (pas dans celui de la ligne 1), et la
     formule est verifiee loin de l'equateur, sur un 2e astre.
+  - 09/12 (Kainan, captures et journal CAMDIR, vrai cap tire de la
+    trajectoire) : la formule est juste, mais CamDir est donne dans le
+    repere du SYSTEME SOLAIRE (fixe), pas dans celui de l'astre (qui
+    tourne). Le regard doit donc etre tourne de la rotation de l'astre au
+    meme instant (circusvoip_carte_rotation, global - centre =
+    Rz(angle) . local) : c - angle. Verifie sur 5 captures (Daymar et
+    Yela, matin et apres-midi) : ecart restant 0 a 10 degres ; dans le
+    journal, le decalage suivait la rotation de Yela (3,3 degres/min).
+    D'ou les « demi-tours » : Yela avait tourne de 180 degres de plus.
+    Le releve du 06/12 sur Daymar (3,8 degres) etait la rotation du moment.
+  - 09/12 soir (journal CAMDIR de Kainan, Yela, 57 lectures en ligne
+    droite et 2 captures du HUD) : le miroir est-ouest ci-dessus etait
+    faux. Il ne tombait juste qu'aux longitudes -90 et +90, ou se trouvaient
+    les releves de Yela, et l'erreur grandissait ailleurs (19 degres a la
+    longitude -79). Formule juste : Rz(c - rotation) . Ry(b) . Rx(a) .
+    (0, 1, 0), cap lu avec l'est vrai, comme le cap vers la cible. Ecart au
+    cap du HUD et a la trajectoire : -0,4 a +2,1 degres. L'elevation
+    tombe a -2,5 et -0,1 degre en vol a plat.
 
 Les etapes sont recalculees a chaque lecture depuis la position du joueur
 (rien a retenir sinon celles deja faites, pour les montrer barrees).
@@ -62,6 +80,7 @@ BALISE_SOL_MAX_M = 300e3    # cible sans balise : lieu au sol si a moins de 300 
 # villes, stations, OM). Les marqueurs perso (grottes, epaves) n'en ont pas.
 AVEC_BALISE = ("ville", "site", "om", "orbite")
 DEVANT_DEG = 10.0           # flèche « devant toi » sous cet écart (CamDir)
+ROTATION_TEXTE = "rotation de l'astre en cours de mesure (lecture du HUD)"
 PROCHE_ESPACE_M = 100e6     # cible dans l'espace : plus de saut quantique sous 100 000 km
 REGION_RAYONS = 4.0         # voisinage d'un astre (comme le suivi de position)
 LISSAGE = 0.35              # vitesse de rapprochement : moyenne glissante
@@ -335,9 +354,22 @@ def etapes(point, cible, lieux=None):
             balise, d_bc = bp if bp is not None else (None, None)
         sur_place = False
         if point.get("genre") == "astre" and point.get("astre") == A:
+            # [BALISE 09/12/2026] Kainan : arrive en orbite d'Arial, le GPS
+            # l'envoyait sur Coven (a 264 km de la cible) alors qu'il en
+            # etait peut-etre plus pres ; puis, en quittant Coven vers la
+            # cible, « Quantum vers Coven » revenait des 100 km depasses.
+            # Le saut vers la balise n'a de sens que s'il rapproche : il est
+            # fait (ou inutile) des que le joueur est a moins de
+            # (balise -> cible) + PRES_BALISE_M de la cible. Ca comprend
+            # l'ancienne regle (a moins de 100 km de la balise, inegalite
+            # triangulaire) et ne revient plus en s'approchant de la cible.
             p = _local_m(point)
-            sur_place = (math.dist(p, _local_m(cible)) < PRES_BALISE_M
-                         or (balise is not None and math.dist(p, _local_m(balise)) < PRES_BALISE_M))
+            d_pc = math.dist(p, _local_m(cible))
+            sur_place = d_pc < PRES_BALISE_M
+            if balise is not None:
+                d_bc3 = math.dist(_local_m(balise), _local_m(cible))
+                sur_place = (sur_place or d_pc <= d_bc3 + PRES_BALISE_M
+                             or math.dist(p, _local_m(balise)) < PRES_BALISE_M)
         # 06/12 (Kainan : « le parcours est incorrect, il manque Daymar ») :
         # les balises au sol et les OM d'un astre ne se visent qu'une fois
         # pres de lui. Hors de sa zone : d'abord « Quantum vers <astre> ».
@@ -425,15 +457,22 @@ def cap_vers(lat1, lon1, lat2, lon2):
     return math.degrees(math.atan2(_dot(d, e), _dot(d, n))) % 360.0
 
 
-def regard_camdir(a, b, c, lat, lon):
+def regard_camdir(a, b, c, lat, lon, rotation=0.0):
     """(cap, elevation) en degres de la direction regardee, a partir de
-    CamDir (repere de l'astre, a pied comme dans un vaisseau)."""
-    ra, rb, rc = (math.radians(x) for x in (a, -b, -c))
-    # (0,1,0) -> Rx(a) -> Ry(-b) -> Rz(-c)
+    CamDir (repere du systeme solaire, a pied comme dans un vaisseau) et de
+    la rotation de l'astre au meme instant (degres, cf. tete du module).
+
+    [CAMDIR 09/12/2026] Rz(c - rotation) . Ry(b) . Rx(a) . (0, 1, 0), cap lu
+    avec l'est vrai. L'ancienne formule (Rz(-c) . Ry(-b), est inverse)
+    n'etait juste qu'aux longitudes -90 et +90 : ailleurs l'erreur
+    grandissait avec l'ecart de longitude (19 degres a la longitude -79 de
+    Yela)."""
+    ra, rb, rc = (math.radians(x) for x in (a, b, c - rotation))
+    # (0,1,0) -> Rx(a) -> Ry(b) -> Rz(c - rotation)
     v = (0.0, math.cos(ra), math.sin(ra))
     v = (v[0] * math.cos(rb) + v[2] * math.sin(rb), v[1], -v[0] * math.sin(rb) + v[2] * math.cos(rb))
     v = (v[0] * math.cos(rc) - v[1] * math.sin(rc), v[0] * math.sin(rc) + v[1] * math.cos(rc), v[2])
-    u, n, e = repere(lat, lon, camdir=True)
+    u, n, e = repere(lat, lon)
     cap = math.degrees(math.atan2(_dot(v, e), _dot(v, n))) % 360.0
     elev = math.degrees(math.asin(max(-1.0, min(1.0, _dot(v, u)))))
     return cap, elev

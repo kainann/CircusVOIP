@@ -48,6 +48,19 @@ OCR lent d'un plantage. Elle tourne dans un QThread PARENTE : sans
 parent Qt, l'objet C++ peut etre detruit pendant que le thread tourne,
 ce qui abandonne le processus sans aucune exception Python.
 
+--- GPS et position continue (09/12/2026) ---
+
+« ➤ Guider vers la victime » dans l'ecran de suivi : la position de la
+victime devient un marqueur PROVISOIRE de la Star Map, et son GPS
+(etapes, boussole CamDir) y mene. Fige au moment du clic : quand la
+victime actualise sa position, il faut re-cliquer (choix de Kainan :
+pas d'actualisation automatique de la cible).
+
+Sur l'ecran de suivi, la position du secouriste est lue EN CONTINU sur
+les lignes 1 a 4 du HUD (meme abonnement Circus OCR que la Star Map),
+au lieu d'une lecture de toute la chaine toutes les 10 a 30 s. Repli
+sur ces lectures ponctuelles si les lignes ne sont pas disponibles.
+
 --- Ce qui reste a faire ---
 
 Rien de temporaire dans ce fichier. Les chefs se designent depuis la
@@ -416,6 +429,86 @@ def _envoyer(payload: dict) -> bool:
         return False
 
 
+# ---------------------------------------------------------------------
+#  GPS : la victime comme cible de la Star Map  (09/12/2026)
+# ---------------------------------------------------------------------
+
+AUTEUR_GPS = "l'app Urgence"     # « Reçu de l'app Urgence » dans la fiche
+SUIVI_CONTINU_MS = 1000          # ecran de suivi : distance chaque seconde
+LIGNES_FRAICHES_S = 3.0          # lignes du HUD plus vieilles : pas de calcul
+LIGNES_ATTENTE_S = 8.0           # aucune ligne au bout de 8 s : repli
+TENDANCE_S = 5.0                 # rapprochement / eloignement sur 5 s
+
+
+def _cible_gps(position, nom, systeme_courant=None):
+    """Position d'un signal -> (marqueur pour la Star Map, None) ou
+    (None, raison a afficher).
+
+    La chaine porte la position de la victime dans le repere de son
+    astre (ligne « OOC_Stanton_2c_Yela x y z ») : c'est ce que la Star
+    Map transforme en latitude, longitude et altitude pour un marqueur,
+    et ce repere tourne avec l'astre -- la cible ne vieillit pas tant
+    que la victime ne bouge pas. Hors de tout astre : coordonnees du
+    systeme, si le systeme est connu.
+
+    Le marqueur passe par le decodeur du partage (encodage puis
+    decoder_partage) : memes controles qu'un marqueur recu par la
+    messagerie, rien d'invente.
+    """
+    try:
+        import json
+        import circusvoip_carte_donnees as cd
+        import circusvoip_carte_marqueurs as cmq
+    except Exception:
+        return None, "Star Map indisponible : impossible de guider."
+    chaine = [d for d in ((position or {}).get("chain") or [])
+              if isinstance(d, dict)]
+    sysc = (position or {}).get("system") or {}
+    xyz = None
+    try:
+        if all(sysc.get(k) is not None for k in "xyz"):
+            xyz = tuple(float(sysc[k]) for k in "xyz")
+        pc = cd.position_carte(chaine, xyz, systeme_courant)
+    except Exception:
+        return None, "Position de la victime illisible : impossible de guider."
+    d = {"v": 1, "n": nom, "t": "autre"}
+    if pc.get("vue") == "astre":
+        d.update(s=pc["systeme"], g="a", a=pc["astre"],
+                 la=round(float(pc["lat"]), 6), lo=round(float(pc["lon"]), 6),
+                 al=round(float(pc["alt_m"]), 1))
+    elif pc.get("vue") == "systeme":
+        if not pc.get("systeme"):
+            return None, ("Victime dans l'espace et ton système n'est pas "
+                          "connu : ouvre la Star Map, puis réessaie.")
+        d.update(s=pc["systeme"], g="e",
+                 x=[float(pc["x"]), float(pc["y"]), float(pc["z"])],
+                 e="suppose", p=None)
+    else:
+        return None, "Position de la victime inutilisable pour le GPS."
+    recu = cmq.decoder_partage(cmq.PREFIXE_PARTAGE + json.dumps(
+        d, ensure_ascii=False, separators=(",", ":")))
+    if recu is None:
+        return None, "Position de la victime hors limites : impossible de guider."
+    return recu, None
+
+
+def _app_carte(overlay):
+    """App Star Map deja creee, ou None."""
+    try:
+        import circusvoip_phone_carte as pc
+        return pc._app_carte(overlay) if overlay is not None else None
+    except Exception:
+        return None
+
+
+def _systeme_vu(overlay):
+    """Systeme du secouriste d'apres la Star Map (« Stanton »...), ou None."""
+    app = _app_carte(overlay)
+    pos = getattr(app, "_pos", None) if app is not None else None
+    p = getattr(pos, "point", None) if pos is not None else None
+    return (p or {}).get("systeme") or None
+
+
 class _EtatUrgence:
     """Miroir LOCAL de ce que le serveur vient d'envoyer.
 
@@ -532,6 +625,15 @@ class UrgenceApp(PhoneApp):
         self._pouls = QTimer(self)
         self._pouls.setInterval(1000)
         self._pouls.timeout.connect(self._battement)
+
+        # [09/12/2026] Suivi continu : lignes 1 a 4 du HUD (Circus OCR),
+        # distance recalculee chaque seconde.
+        self._lecteur = None
+        self._suivi_debut = None
+        self._derniere_lecture = None
+        self._tic_suivi = QTimer(self)
+        self._tic_suivi.setInterval(SUIVI_CONTINU_MS)
+        self._tic_suivi.timeout.connect(self._mesure_continue)
 
         racine = QVBoxLayout(self)
         racine.setContentsMargins(0, 0, 0, 0)
@@ -928,6 +1030,24 @@ class UrgenceApp(PhoneApp):
 
         v.addStretch(1)
 
+        # [09/12/2026] GPS vers la victime : ouvre la Star Map, guidage.
+        self._btn_guider = QPushButton("➤ Guider vers la victime")
+        self._btn_guider.setMinimumHeight(38)
+        self._btn_guider.style_base = (
+            f"QPushButton{{background:{_ACCENT};color:#ffffff;border:none;"
+            f"border-radius:10px;font-size:12px;font-weight:600;}}")
+        self._btn_guider.setStyleSheet(self._btn_guider.style_base)
+        self._btn_guider.clicked.connect(self._guider_victime)
+        v.addWidget(self._btn_guider)
+        # Refus du GPS : libelle a part, la distance reecrit les autres
+        # chaque seconde.
+        self._s_gps = QLabel("")
+        self._s_gps.setWordWrap(True)
+        self._s_gps.setAlignment(Qt.AlignCenter)
+        self._s_gps.setStyleSheet(f"color:{_ROUGE};font-size:11px;")
+        self._s_gps.setVisible(False)
+        v.addWidget(self._s_gps)
+
         self._btn_terminer = QPushButton("Terminer l'intervention")
         self._btn_terminer.setMinimumHeight(38)
         self._btn_terminer.style_base = (
@@ -961,6 +1081,61 @@ class UrgenceApp(PhoneApp):
             if sig.get("mien"):
                 return sig
         return None
+
+    def _overlay(self):
+        """Fenetre du telephone (celle qui sait lancer une app), ou None."""
+        w = self
+        while w is not None:
+            if hasattr(w, "_launch_app"):
+                return w
+            w = w.parent()
+        return None
+
+    def _guider_victime(self):
+        """« ➤ Guider vers la victime » : la Star Map s'ouvre et guide.
+
+        La cible est la position du signal AU MOMENT DU CLIC (pas de mise
+        a jour automatique, choix de Kainan du 09/12) : si la victime
+        actualise sa position, re-cliquer.
+        """
+        sig = self._signal_suivi()
+        pos = (sig or {}).get("position")
+        if not pos:
+            self._refus_gps("Position de la victime non lue : impossible "
+                            "de guider.")
+            return
+        ov = self._overlay()
+        if ov is None:
+            self._refus_gps("Star Map indisponible : impossible de guider.")
+            return
+        systeme = _systeme_vu(ov)
+        # Dans l'espace, la cible ne vaut que si l'on est dans SON systeme.
+        if systeme and U.meme_systeme(pos, self._ma_position) is False:
+            systeme = None
+        recu, raison = _cible_gps(pos, U.libelle_type(sig.get("type")),
+                                  systeme)
+        if recu is None:
+            self._refus_gps(raison)
+            return
+        try:
+            import circusvoip_phone_carte as pc
+            pc.action_marqueur_recu(ov, recu, AUTEUR_GPS, "guider")
+        except Exception as e:
+            self._refus_gps("Star Map indisponible : impossible de guider.",
+                            f"ouverture de la Star Map KO : {e!r}")
+            return
+        self._s_gps.setVisible(False)
+        if recu.get("genre") == "astre":
+            ou = (f"{recu['astre']} lat {recu['lat']:.3f} "
+                  f"lon {recu['lon']:.3f}")
+        else:
+            ou = f"espace, {recu.get('systeme')}"
+        self._log(f"GPS vers la victime ({ou})")
+
+    def _refus_gps(self, texte, detail=None):
+        self._s_gps.setText(texte)
+        self._s_gps.setVisible(True)
+        self._log(f"GPS : {detail or texte}")
 
     # -- liste ---------------------------------------------------------
 
@@ -1102,6 +1277,9 @@ class UrgenceApp(PhoneApp):
     # -- suivi ---------------------------------------------------------
 
     def _rendre_suivi(self, sig):
+        if sig.get("id") != getattr(self, "_suivi_id", None):
+            self._suivi_id = sig.get("id")
+            self._s_gps.setVisible(False)
         self._s_type.setText(U.libelle_type(sig.get("type")))
         pos = sig.get("position")
         self._s_phrase.setText(U.phrase_position(pos) if pos
@@ -1626,9 +1804,20 @@ class UrgenceApp(PhoneApp):
             self._construire_nav()
             return
 
+        d = self._afficher_distance(maintenant)
+        if d is not False:
+            self._replanifier(d)
+
+    def _afficher_distance(self, maintenant, pas_tendance=0.0):
+        """Distance et tendance depuis self._ma_position. Rend la distance
+        (None si incalculable), ou False s'il n'y a pas de demande suivie.
+
+        pas_tendance : la tendance ne se recalcule qu'apres ce delai
+        (suivi continu : chaque seconde, l'ecart serait sous le seuil).
+        """
         sig = self._signal_suivi()
         if sig is None:
-            return
+            return False
         det = U.distance_detail(sig.get("position"), self._ma_position)
         d = det.get("distance")
         if det.get("autre_systeme"):
@@ -1648,21 +1837,110 @@ class UrgenceApp(PhoneApp):
             # secouriste ailleurs.
             self._s_distance.setText("Pas de distance")
             self._s_tendance.setText(
-                "Rejoignez la zone indiquée : la distance apparaîtra dès "
-                "que vous partagerez un container avec la victime.")
+                "Suivez « ➤ Guider vers la victime » : la distance "
+                "apparaîtra ici dès que vous partagerez un container avec "
+                "elle.")
         else:
             self._s_distance.setText(U.distance_texte(d))
-            t = ""
-            if self._derniere_distance is not None:
+            if self._derniere_distance is None:
+                self._s_tendance.setText("")
+                self._derniere_distance = d
+                self._derniere_mesure = maintenant
+            else:
                 dt = maintenant - (self._derniere_mesure or maintenant)
-                t = U.tendance(self._derniere_distance, d, dt)
-                t = {"rapprochement": "Vous vous rapprochez",
-                     "eloignement": "Vous vous éloignez",
-                     "stable": "Distance stable"}.get(t, "")
-            self._s_tendance.setText(t)
-            self._derniere_distance = d
-            self._derniere_mesure = maintenant
-        self._replanifier(d)
+                if dt >= pas_tendance:
+                    t = U.tendance(self._derniere_distance, d, dt)
+                    t = {"rapprochement": "Vous vous rapprochez",
+                         "eloignement": "Vous vous éloignez",
+                         "stable": "Distance stable"}.get(t, "")
+                    self._s_tendance.setText(t)
+                    self._derniere_distance = d
+                    self._derniere_mesure = maintenant
+        return d
+
+    # -- suivi continu (09/12/2026) -----------------------------------
+    #
+    # Les lignes 1 a 4 du HUD (zone du joueur, astre, SolarSystem) sont
+    # lues par Circus OCR plusieurs fois par seconde, comme pour la Star
+    # Map : elles suffisent a situer le secouriste par rapport a la
+    # victime. Plus besoin de relire toute la chaine (plusieurs secondes)
+    # toutes les 10 a 30 s. Repli sur ces lectures si les lignes ne
+    # viennent pas (Circus OCR ancien, HUD non lu).
+
+    def _vue_suivi_visible(self):
+        return (self._pages.currentIndex() == self._PAGE_LISTE
+                and self._vues_dem.currentIndex() == 1
+                and self._signal_suivi() is not None)
+
+    def _lecteur_lignes(self):
+        """Abonnement aux lignes 1 a 4 (circusvoip_carte_gps.LecteurCamDir,
+        sans CamDir), demarre ; None s'il est indisponible."""
+        if self._lecteur is None:
+            try:
+                import circusvoip_carte_gps as cg
+                import circusvoip_ocr_service as so
+                lec = cg.LecteurCamDir(
+                    so._call, journal=self._log,
+                    client=f"circusvoip-urgence-{os.getpid()}")
+                lec.VOIES = ["line-1", "line-2", "line-3", "line-4"]
+                self._lecteur = lec
+            except Exception as e:
+                self._log(f"lignes du HUD indisponibles : {e!r}")
+                return None
+        if self._lecteur.indisponible:
+            return None
+        self._lecteur.demarrer()
+        return self._lecteur
+
+    def _demarrer_mesure_suivi(self):
+        """Ecran de suivi : mesure continue, sinon lectures ponctuelles."""
+        if self._tic_suivi.isActive():
+            return
+        if self._lecteur_lignes() is None:
+            self._lancer_mesure()
+            return
+        self._minuteur.stop()
+        self._decompte.stop()
+        self._echeance = None
+        self._suivi_debut = time.monotonic()
+        self._derniere_lecture = None
+        self._s_prochaine.setText("Lecture de votre position…")
+        self._tic_suivi.start()
+
+    def _arreter_suivi_continu(self):
+        self._tic_suivi.stop()
+        if self._lecteur is not None:
+            try:
+                self._lecteur.arreter()
+            except Exception:
+                pass
+
+    def _mesure_continue(self):
+        if not self._vue_suivi_visible():
+            self._arreter_suivi_continu()
+            return
+        lec = self._lecteur
+        c = lec.chaine() if lec is not None else None
+        maintenant_m = time.monotonic()
+        if c is None or maintenant_m - c[1] > LIGNES_FRAICHES_S:
+            if (lec is None or lec.indisponible
+                    or (self._derniere_lecture is None
+                        and maintenant_m - (self._suivi_debut or maintenant_m)
+                        > LIGNES_ATTENTE_S)):
+                self._arreter_suivi_continu()
+                self._log("lignes du HUD non lues : lectures ponctuelles")
+                self._lancer_mesure()
+                return
+            self._s_prochaine.setText(
+                "Lecture de votre position…" if c is None else
+                f"Dernière lecture il y a {maintenant_m - c[1]:.0f} s")
+            return
+        self._derniere_lecture = c[2]
+        maintenant = time.time()
+        self._ma_position = U.position_depuis_hierarchie(
+            c[0], maintenant, lecture_simple=True)
+        self._afficher_distance(maintenant, pas_tendance=TENDANCE_S)
+        self._s_prochaine.setText("Position lue en continu")
 
     def _replanifier(self, distance):
         """Programme la mesure suivante, sur l'ecran de suivi seulement.
@@ -1693,6 +1971,7 @@ class UrgenceApp(PhoneApp):
         self._minuteur.stop()
         self._decompte.stop()
         self._echeance = None
+        self._arreter_suivi_continu()
         self._s_prochaine.setText(libelle)
 
     def _tic_decompte(self):
@@ -1765,7 +2044,10 @@ class UrgenceApp(PhoneApp):
                 # afficherait un tiret pendant une demi-minute.
                 self._derniere_distance = None
                 self._derniere_mesure = None
-                self._lancer_mesure()
+                if self._vue_suivi_visible():
+                    self._demarrer_mesure_suivi()
+                else:
+                    self._lancer_mesure()
         elif avait_suivi:
             self._arreter_decompte()
 
@@ -1879,6 +2161,7 @@ class UrgenceApp(PhoneApp):
         if page == self._PAGE_LISTE:
             if self._vues_dem.currentIndex() == 1:
                 self._nav = [
+                    (self._btn_guider, self._btn_guider.style_base),
                     (self._btn_terminer, self._btn_terminer.style_base),
                     (self._btn_relacher, self._btn_relacher.style_base),
                 ]
@@ -1978,6 +2261,11 @@ class UrgenceApp(PhoneApp):
         if not (k == self._PAGE_LISTE
                 and self._vues_dem.currentIndex() == 1):
             self._arreter_decompte()
+        elif (self._signal_suivi() is not None and self.isVisible()
+              and not self._tic_suivi.isActive()
+              and not self._minuteur.isActive()):
+            # [09/12/2026] Retour sur le suivi : la mesure reprend.
+            self._demarrer_mesure_suivi()
         self._cible = 0
         self._construire_nav()
 
@@ -2194,6 +2482,11 @@ class UrgenceApp(PhoneApp):
             self._aller_etape(self._ETAPE_DEMANDE)
             self._pouls.start()
 
+        # [09/12/2026] Le suivi s'arrete quand l'app est cachee (Star Map
+        # ouverte par « Guider », telephone ferme) : il reprend ici.
+        if self._vue_suivi_visible() and not self._tic_suivi.isActive():
+            self._demarrer_mesure_suivi()
+
     def peut_etre_reconstruite(self) -> bool:
         """[0.5 04/12] Mode sombre : l'overlay reconstruit les apps a leur
         prochaine ouverture apres une bascule clair/sombre. Pas celle-ci
@@ -2201,7 +2494,7 @@ class UrgenceApp(PhoneApp):
         avance en arriere-plan et la reconstruire la perdrait. Elle passera
         au nouveau theme a une ouverture ulterieure, une fois au repos."""
         for minuteur in (self._pouls, self._chrono, self._minuteur,
-                         self._decompte):
+                         self._decompte, self._tic_suivi):
             try:
                 if minuteur.isActive():
                     return False

@@ -107,8 +107,11 @@ ID_PROVISOIRE = "recu-provisoire"   # 06/12 : marqueur recu, pas encore ajoute
 REGARD_MS = 250             # boussole rafraichie 4 fois/s quand CamDir est lu
 CAMDIR_VIEUX_S = 2.0        # CamDir plus ancien : boussole nord en haut
 CHAINE_RAPIDE_S = 1.5       # chaine des lignes 1 a 4 plus ancienne : /hierarchy reprend
+JOURNAL_CAMDIR_S = 1.0      # 09/12 : releve CamDir dans le journal, au plus 1 ligne/s (boussole)
 # Jour et nuit (circusvoip_carte_rotation)
 JOUR_NUIT_S = 10.0          # carte redessinee au moins toutes les 10 s : la nuit avance
+# Telephone : textes de la recherche et du bandeau du GPS (09/12, Kainan)
+TEXTE_PORTRAIT = 1.25
 
 
 # ----------------------------------------------------------------------
@@ -205,6 +208,7 @@ def _mixin_joueur(cm):
         _fiche_actions = None
         gps = None                  # {"cible", "vise"} pendant un guidage (circusvoip_carte_gps)
         haut_reserve = 0.0          # telephone : hauteur du bandeau du GPS (fiches en dessous)
+        _voir_cache = False         # 09/12 : _point_joueur rend aussi un point derriere l'astre
 
         # -- dessin
         def paintGL(self):
@@ -250,23 +254,56 @@ def _mixin_joueur(cm):
             if not g or not g.get("vise") or (self._anim is not None and self._vue_avant != self.vue):
                 return
             pt = self._point_vise(g)
+            cache = False
+            if pt is None:
+                # 09/12 (Kainan : « le point se trouve derriere quand j'arrive ») :
+                # de l'autre cote du globe, il est dessine quand meme, en pointille.
+                self._voir_cache = True
+                try:
+                    pt = self._point_vise(g)
+                finally:
+                    self._voir_cache = False
+                cache = pt is not None
             if pt is None:
                 return
             f = self.f
             coul = QColor(COULEUR_JOUEUR)
+            if cache:
+                coul.setAlpha(170)
             p.setRenderHint(QPainter.Antialiasing, True)
             src = self.joueur_ecran
             if src is not None and math.hypot(src.x() - pt.x(), src.y() - pt.y()) > 12 * f:
-                for larg, c in ((4.5 * f, QColor(0, 0, 0, 150)), (2.0 * f, coul)):
+                for larg, c in ((4.5 * f, QColor(0, 0, 0, 110 if cache else 150)), (2.0 * f, coul)):
                     stylo = QPen(c, larg, Qt.DashLine, Qt.RoundCap)
-                    stylo.setDashPattern([3.0, 2.5])
+                    stylo.setDashPattern([1.5, 3.0] if cache else [3.0, 2.5])
                     p.setPen(stylo)
                     p.drawLine(src, pt)
             p.setBrush(Qt.NoBrush)
-            p.setPen(QPen(QColor(0, 0, 0, 170), 4.0 * f))
+            if not cache:
+                p.setPen(QPen(QColor(0, 0, 0, 170), 4.0 * f))
+                p.drawEllipse(pt, 10 * f, 10 * f)
+                p.setPen(QPen(coul, 2.0 * f))
+                p.drawEllipse(pt, 10 * f, 10 * f)
+                return
+            # derriere le globe : cercle pointille, point au centre, « derrière »
+            p.setPen(QPen(QColor(0, 0, 0, 150), 4.0 * f))
             p.drawEllipse(pt, 10 * f, 10 * f)
-            p.setPen(QPen(coul, 2.0 * f))
+            stylo = QPen(coul, 2.0 * f, Qt.DashLine, Qt.FlatCap)
+            stylo.setDashPattern([2.0, 1.6])
+            p.setPen(stylo)
             p.drawEllipse(pt, 10 * f, 10 * f)
+            p.setPen(Qt.NoPen)
+            p.setBrush(coul)
+            p.drawEllipse(pt, 2.6 * f, 2.6 * f)
+            texte = "derrière"
+            fm = QFontMetricsF(self.police)
+            lw = fm.horizontalAdvance(texte) + 8
+            b = QRectF(pt.x() - lw / 2, pt.y() + 13 * f, lw, fm.height() + 2)
+            p.setBrush(QColor(0, 0, 0, 160))
+            p.drawRoundedRect(b, 3, 3)
+            p.setFont(self.police)
+            p.setPen(coul)
+            p.drawText(b, Qt.AlignCenter, texte)
 
         def _point_vise(self, g):
             """Point a l'ecran de ce que vise l'etape en cours, ou None."""
@@ -614,7 +651,8 @@ def _mixin_joueur(cm):
                 x, y, z = cd.vecteur(j["lat"], j["lon"], k)
                 c = cm.position_km(A)
                 # Meme repere que le globe dessine (pole nord vers le haut).
-                return self._projeter_monde((c[0] + x, c[1] + z, c[2] - y), A)
+                return self._projeter_monde((c[0] + x, c[1] + z, c[2] - y), A,
+                                            sur_corps=not self._voir_cache)
             if self.plat or (j.get("pres_de") and self.vue[0] == "astre"):
                 return None                         # astre voisin : vues systeme et region
             x, y, z = j["xyz_m"]
@@ -783,8 +821,13 @@ def _classes_portrait(cm):
             marge = 8.0
             maxi = max(60.0, self.width() - 2 * marge - 8)
             mots = Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap
+            if y < self.height() - 70 * self.f:
+                # 09/12 (Kainan : « le texte en gris prend trop place et je
+                # pense qu'il est inutile ») : au survol, le nom seul. Les
+                # fiches (en bas, remontees en haut) gardent leur detail.
+                l2 = ""
             r1 = fmg.boundingRect(QRectF(0, 0, maxi, 1000), mots, l1)
-            r2 = fm.boundingRect(QRectF(0, 0, maxi, 1000), mots, l2)
+            r2 = fm.boundingRect(QRectF(0, 0, maxi, 1000), mots, l2) if l2 else QRectF()
             tw = min(maxi, max(r1.width(), r2.width()) + 2)
             w = tw + 2 * marge
             h = r1.height() + r2.height() + 8
@@ -922,6 +965,20 @@ def _classes_portrait(cm):
             self.setGeometry(p.width() - w - 4, 4, w, min(h, p.height() - 8))
 
     class RecherchePortrait(cm.Recherche):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            # 09/12 (Kainan : « le texte de recherche [...] est un peu trop
+            # petit ») : textes du panneau agrandis de TEXTE_PORTRAIT. Les
+            # regles ajoutees a la fin remplacent celles du prototype.
+            pan = self.panneau
+            f = getattr(pan, "f", 1.0) * TEXTE_PORTRAIT
+            px = lambda v: f"{round(v * f)}px"      # noqa: E731
+            pan.setStyleSheet(pan.styleSheet()
+                              + f"QLabel{{font-size:{px(10)};}}"
+                              + f"QLabel#titre{{font-size:{px(12)};}}"
+                              + f"QLineEdit{{font-size:{px(11.5)};}}"
+                              + f"QTreeWidget{{font-size:{px(11)};}}")
+
         def largeur(self):
             return max(120, self.fen.width() - self.onglet.width())
 
@@ -1621,7 +1678,10 @@ def _classe_gps(cm):
             self.etapes_ouvertes = False
             self.plie = False                       # 06/12 : bandeau replie sur une ligne
             self._etat = None
-            px = lambda v: f"{round(v * f)}px"      # noqa: E731
+            # 09/12 (Kainan : « le texte [...] du suivi du guider est un peu
+            # trop petit ») : textes agrandis sur le telephone.
+            t = TEXTE_PORTRAIT if portrait else 1.0
+            px = lambda v: f"{round(v * f * t)}px"  # noqa: E731
             self.px = px
             self.setObjectName("gps")
             self._style(COULEUR_JOUEUR)
@@ -1828,6 +1888,8 @@ def _classe_gps(cm):
                     pied.append("flèche = ton regard")
                 elif source == "marche":
                     pied.append("flèche = ta direction de déplacement")
+                elif etat.get("regard_info") == cg.ROTATION_TEXTE:
+                    pied.append(cg.ROTATION_TEXTE)  # 09/12 : rotation de l'astre pas encore mesuree
             self.pied.setText(" · ".join(pied))
             self.pied.setVisible(bool(pied))
             self.boussole.update()
@@ -2583,6 +2645,9 @@ class StarMapApp(PhoneApp):
         self._vue.ecran.show()
         self._erreur.hide()
         self._vieux = None
+        # 09/12 : carte neuve, hexagones tous fermes : celui du joueur est a rouvrir
+        self._hex_cle = None
+        self._hex_auto = None
         self._brancher_jour_nuit()
         self._appliquer_marqueurs()
         self._pousser_joueur(recentrer=self._suivre)
@@ -2698,6 +2763,14 @@ class StarMapApp(PhoneApp):
         if change or vieux != self._vieux or (vieux and v.carte.joueur_fiche):
             self._vieux = vieux
             self._pousser_joueur(recentrer=change)
+        else:
+            # 09/12 (Kainan : « j'apparais sur Lorville mais l'hexagone ne
+            # s'ouvre pas ») : joueur immobile, vue amenee sur son astre a la
+            # main : son hexagone s'ouvre sans attendre qu'il bouge.
+            avant = v.carte.region_ouverte
+            self._hexagone_joueur()
+            if v.carte.region_ouverte is not avant:
+                v.carte.update()
         self._maj_gps()
         # 06/12 : table de Stanton, plus seulement les astres mesures
         if self._rot is not None and maintenant - self._jour_nuit_dessin >= JOUR_NUIT_S:
@@ -3385,7 +3458,39 @@ class StarMapApp(PhoneApp):
         if d is None or time.monotonic() - d[3] > CAMDIR_VIEUX_S:
             return None, "CamDir non lu (r_DisplayInfo 2 ?)"
         import circusvoip_carte_gps as cg
-        return cg.regard_camdir(d[0], d[1], d[2], p["lat"], p["lon"])[0], None
+        # 09/12 : CamDir est dans le repere du systeme solaire ; le regard est
+        # tourne de la rotation de l'astre a l'instant de la lecture, MESUREE
+        # sur le HUD (la table de Valalol peut etre loin : Yela, 140 degres).
+        rot, src = None, None
+        if self._rot is not None:
+            src = self._rot.source(p["astre"])
+            if src == "mesure":
+                rot = self._rot.angle(p["astre"], time.time() - (time.monotonic() - d[3]))
+        cap, elev = cg.regard_camdir(d[0], d[1], d[2], p["lat"], p["lon"], rot or 0.0)
+        self._journal_camdir(d, p, cap, elev, m.get("cap"), rot, src)
+        if rot is None:
+            return None, cg.ROTATION_TEXTE
+        return cap, None
+
+    def _journal_camdir(self, d, p, regard, elev, cap_cible, rot=None, src=None):
+        """09/12 (Kainan) : releve pour caler CamDir. Au plus une ligne par
+        JOURNAL_CAMDIR_S, seulement en mode boussole : CamDir brut, position
+        (lat, lon, altitude, ligne du HUD), regard calcule, cap vers la cible.
+        Le vrai cap du vaisseau se deduit ensuite de la trajectoire."""
+        maintenant = time.monotonic()
+        if maintenant - getattr(self, "_camdir_journal", -1e9) < JOURNAL_CAMDIR_S:
+            return
+        self._camdir_journal = maintenant
+        try:
+            rotation = "?" if rot is None else f"{rot:.1f}"
+            self.services.log(
+                f"[STAR MAP] CAMDIR a={d[0]:.1f} b={d[1]:.1f} c={d[2]:.1f} "
+                f"astre={p.get('astre')} lat={p['lat']:.5f} lon={p['lon']:.5f} "
+                f"alt={p.get('alt_m') or 0:.0f} regard={regard:.1f} elev={elev:.1f} "
+                f"cap_cible={cap_cible if cap_cible is not None else -1:.1f} rotation={rotation} source={src} "
+                f"age_camdir={maintenant - d[3]:.2f} t={time.time():.2f} hud={p.get('brut', '')}")
+        except Exception:
+            pass
 
     def _arreter_camdir(self):
         self._tic_regard.stop()

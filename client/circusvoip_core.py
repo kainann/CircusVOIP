@@ -114,8 +114,6 @@ def set_audio_port(port):
 # v0.2 (optim perf) : periode des logs [STATS Xs] et [METRICS] dans la
 # boucle OCR. Reduire cette valeur pendant les phases d'optimisation pour
 # voir evoluer la conso CPU/GPU/RAM plus rapidement. Defaut 30s en prod.
-# [0.5] Le vidage de la VRAM CUDA est parti avec EasyOCR, dans le
-# service OCR (circusvoip_ocr_server.py).
 STATS_PERIOD_S = 30.0       # prod : 30s (phase optim : 10s)
 
 # Delai de "linger" apres relachement du PTT radio (en millisecondes).
@@ -376,8 +374,8 @@ def _log_system_metrics(label: str = ""):
             parts.append(f"VRAM={vram_used_gb:.1f}/{vram_total_gb:.1f}GB ({vram_pct:.0f}%)")
             # VRAM specifique au process Circus : on parcourt les process
             # qui utilisent le GPU et on cherche notre PID.
-            # NB : la liste contient compute (CUDA = ce que fait EasyOCR) et
-            # graphics (rendu OpenGL/DX). Pour Circus, c'est uniquement compute.
+            # NB : seuls les process compute (CUDA) y figurent. CircusVOIP
+            # n'en fait plus depuis 0.5 : la valeur reste en general a 0.
             try:
                 my_pid = os.getpid()
                 circus_vram_mb = 0.0
@@ -1997,19 +1995,20 @@ def _get_cv2_for_helmet():
         _cv2_helmet = _c
     return _cv2_helmet
 
-# Capture region + get_screen_resolution : on les importe depuis sc_ocr.
+# Capture region + get_screen_resolution : on les importe depuis
+# circusvoip_zones.
 # _capture_region utilise le wrapper _capture_with_backoff qui gere les
 # echecs Windows (BitBlt: Acces refuse, cause non identifiee) avec sleep
 # adaptatif et log dedup. Sans ca, les appels en boucle (helmet scan
 # toutes les 200ms, OCR a 4/s) saturaient le log d'erreurs identiques.
 def _capture_region(region):
-    """Wrapper sur circusvoip_sc_ocr._capture_with_backoff."""
-    from circusvoip_sc_ocr import _capture_with_backoff as _cr
+    """Wrapper sur circusvoip_zones._capture_with_backoff."""
+    from circusvoip_zones import _capture_with_backoff as _cr
     return _cr(region)
 
 def _get_screen_resolution():
-    """Wrapper sur circusvoip_sc_ocr.get_screen_resolution."""
-    from circusvoip_sc_ocr import get_screen_resolution as _gsr
+    """Wrapper sur circusvoip_zones.get_screen_resolution."""
+    from circusvoip_zones import get_screen_resolution as _gsr
     return _gsr()
 
 
@@ -2964,17 +2963,14 @@ def _heartbeat_loop(ui: "ClientUI"):
 
 
 # ======================================================================
-# Boucle de position : helpers de circusvoip_sc_ocr et service OCR
+# Boucle de position : Circus OCR et circusvoip_zones
 # ======================================================================
-# [0.5] La lecture de l'ecran (capture + EasyOCR) se fait dans un processus
-# a part, le service OCR (circusvoip_ocr_server.py), joint par
-# circusvoip_ocr_service.py. Le client n'importe plus de circusvoip_sc_ocr
-# que des fonctions sans EasyOCR : distance, volume, listes de zones,
-# comparaison de containers, et le parseur pour les lectures de Circus OCR.
-# La memoire et le vote de signe, la restauration des '-', le vidage de la
-# VRAM sont dans le service : ils partiront avec EasyOCR.
+# [0.5] La lecture de l'ecran est faite par Circus OCR (firesstones), un
+# programme a part joint par circusvoip_ocr_service.py. circusvoip_zones
+# fournit le reste : distance, volume, listes de zones, comparaison de
+# containers, et le parseur qui relit le texte rendu par Circus OCR.
 
-from circusvoip_sc_ocr import (
+from circusvoip_zones import (
     distance,
     is_ship_zone,
     VERTICAL_WEIGHT_FACTOR,
@@ -3009,11 +3005,11 @@ from circusvoip_sc_ocr import (
 # plus longtemps.
 VPROX_HYSTERESIS_S = 8.0
 
-import circusvoip_sc_ocr as _sco_mod
+import circusvoip_zones as _zones_mod
 
-# Messages du parseur ([NOMS], [ZONE MEMO]...) dans le journal unifie.
+# Messages du parseur ([NOMS]...) dans le journal unifie.
 try:
-    _sco_mod.set_logger(_dbg_log)
+    _zones_mod.set_logger(_dbg_log)
 except Exception:
     pass
 
@@ -3054,11 +3050,10 @@ def arreter_service_ocr():
 def _position_de_lecture(etat, lecture):
     """Position tiree d'une lecture du service, ou None.
 
-    x, y, z viennent du service, deja valides. Avec Circus OCR, les champs
-    de zone sont recalcules par notre parseur sur le texte lu : container_id
-    et zone restent ceux qu'enverrait un joueur sous EasyOCR, et une ligne
-    que notre parseur refuse (menu, SolarSystem) est ecartee comme avant.
-    Le service EasyOCR rend deja la sortie de ce parseur."""
+    x, y, z viennent de Circus OCR, deja valides. Les champs de zone sont
+    recalcules par notre parseur sur le texte lu : tous les joueurs
+    obtiennent ainsi les memes container_id et zone, et une ligne que
+    notre parseur refuse (menu, SolarSystem) est ecartee."""
     if etat != "detected" or not isinstance(lecture, dict):
         return None
     parsed = lecture.get("parsed")
@@ -3067,7 +3062,7 @@ def _position_de_lecture(etat, lecture):
         return None
     pos = dict(parsed)
     texte = lecture.get("text")
-    if texte and not _service_ocr().est_easyocr():
+    if texte:
         try:
             mien = parse_coords(texte)
         except Exception:
@@ -3115,9 +3110,9 @@ def _ocr_watchdog_loop(ui: "ClientUI", restart_callback=None):
     """
     Surveille la boucle de position et la relance si elle s'arrete.
 
-    [0.5] La boucle ne fait plus que des requetes locales au service OCR :
-    un gel d'EasyOCR ou de CUDA reste dans le service, qui se termine seul
-    et que circusvoip_ocr_service relance. Ce chien de garde ne couvre donc
+    [0.5] La boucle ne fait plus que des requetes locales a Circus OCR :
+    un gel de la lecture reste dans Circus OCR, que circusvoip_ocr_service
+    relance. Ce chien de garde ne couvre donc
     plus que la boucle elle-meme : une exception Python la termine
     (journalisee par _ocr_loop), et sans lui la position ne partirait plus
     jusqu'au redemarrage du client. La relance du son apres un gel OCR est
@@ -3298,11 +3293,8 @@ def _ocr_loop_inner(ui: "ClientUI"):
     """Boucle de position (0.5) : lit le service OCR et applique les filtres
     qui servent quel que soit le moteur.
 
-    La lecture de l'ecran se fait dans un processus a part : le service
-    EasyOCR de CircusVOIP, ou plus tard Circus OCR de firesstones. Tout ce
-    qui n'existait que pour EasyOCR -- memoire et vote de signe, cadence qui
-    menage le GPU, vidage de la VRAM -- est parti avec la lecture, dans le
-    service. Restent ici les filtres de plausibilite (saut d'axe, saut de
+    La lecture de l'ecran se fait dans un processus a part, Circus OCR
+    (firesstones). Restent ici les filtres de plausibilite (saut d'axe, saut de
     500 m, CID SIMILAIRE, ZONE COLLANTE), les distances, les volumes et
     l'envoi au serveur.
 
@@ -3353,9 +3345,8 @@ def _ocr_loop_inner(ui: "ClientUI"):
     # n'ajoutent pas plus d'un dixieme de seconde au delai de la position.
     POLL_S = 0.1
     # Rythme d'ENVOI au serveur, repris de la cadence de lecture du build 80
-    # (0,35 s, 0,5 s a l'arret). Sans effet avec le service EasyOCR, qui ne
-    # lit pas plus vite ; avec Circus OCR, qui peut lire bien plus vite si un
-    # autre outil le demande, il evite de charger le serveur.
+    # (0,35 s, 0,5 s a l'arret). Circus OCR peut lire bien plus vite si un
+    # autre outil le demande : ce rythme evite de charger le serveur.
     OCR_TARGET_PERIOD_S  = 0.35
     OCR_STABLE_PERIOD_S  = 0.5
     OCR_STABLE_THRESHOLD = 3

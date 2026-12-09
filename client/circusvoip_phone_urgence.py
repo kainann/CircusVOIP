@@ -192,8 +192,8 @@ _ETATS = (ETAT_ACTIF, ETAT_CLOS)
 # Calculer une distance oblige le SECOURISTE a capturer sa propre
 # hierarchie : la boucle temps reel ne lui donne que des coordonnees
 # locales, inutilisables face a celles d'un autre container. Chaque
-# rafraichissement coute donc deux passes EasyOCR -- d'ou une cadence,
-# et non un calcul continu.
+# rafraichissement coute donc une lecture de la chaine des zones --
+# d'ou une cadence, et non un calcul continu.
 
 # Bornes du rafraichissement automatique de la distance, en secondes.
 #
@@ -677,7 +677,7 @@ def _est_grotte(entree) -> bool:
     brut s'affiche alors, comme avant.
     """
     try:
-        from circusvoip_sc_ocr import is_cave_container
+        from circusvoip_zones import is_cave_container
     except Exception:
         return False
     try:
@@ -732,7 +732,7 @@ def _est_vaisseau(entree) -> bool:
     if not nom:
         return False
     try:
-        from circusvoip_sc_ocr import _KNOWN_ZONES_SHIPS
+        from circusvoip_zones import _KNOWN_ZONES_SHIPS
     except Exception:
         return False
     return nom in _KNOWN_ZONES_SHIPS
@@ -776,7 +776,7 @@ MESSAGE_MOUVEMENT = "Position relevée en déplacement — peut avoir bougé."
 
 
 def position_depuis_hierarchie(hier, maintenant=None, lecture_simple=False):
-    """Convertit le retour de sc_ocr.capture_hierarchy() en charge utile.
+    """Convertit la chaine des zones (/hierarchy de Circus OCR) en charge utile.
 
     On garde les coordonnees LOCALES de chaque niveau, et pas seulement
     celles du systeme.
@@ -1086,7 +1086,7 @@ def _memes_containers(a, b) -> bool:
             and _chiffres_divergents(ka, kb)):
         return False
     try:
-        from circusvoip_sc_ocr import are_containers_similar
+        from circusvoip_zones import are_containers_similar
     except Exception:
         return False
     try:

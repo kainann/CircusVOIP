@@ -568,7 +568,7 @@ def position_carte(chaine, systeme_xyz=None, systeme_courant=None) -> dict:
 
     chaine : niveaux du plus PROCHE au plus LARGE, SolarSystem exclu ;
              chacun {"name": str, "x": m, "y": m, "z": m} (meme forme que
-             la chaine de sc_ocr.capture_hierarchy). Les coordonnees
+             la chaine de /hierarchy, Circus OCR). Les coordonnees
              peuvent manquer (None).
     systeme_xyz : coordonnees SolarSystem (m), si lues.
     systeme_courant : dernier systeme connu ("Stanton", "Pyro"), utile dans

@@ -4,14 +4,13 @@ CircusVOIP - Client (port PySide6)
 
 Client CircusVOIP basé sur Qt (PySide6). Délègue la logique métier
 à `circusvoip_core` (réseau, audio, helmet, gamelog, OCR loop, radio
-PTT). La lecture de l'écran se fait dans le service OCR (0.5,
-`circusvoip_ocr_service`) ; `circusvoip_sc_ocr` sert au parsing.
+PTT). La lecture de l'écran est faite par Circus OCR (0.5,
+`circusvoip_ocr_service`) ; `circusvoip_zones` sert au parsing.
 
 Fonctionnalités :
   - Connexion serveur (port 8888) + table joueurs avec distances
   - Audio I/O (devices, gain, gate, mute, VU-mètre)
   - OCR Star Citizen + proximity audio (port 8889)
-  - Calibration zone OCR (service EasyOCR seulement)
   - Helmet detection + Game.log auto-switch (suit la version SC active)
   - Radio PTT (canal + profil) + Mode RP
   - Overlays floating (mutes/channel/prox_range) avec drag/resize
@@ -97,8 +96,8 @@ os.environ.setdefault("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough")
 # automatique via "python -m pip install <package>".
 #
 # Le bloc tourne SYNCHRONEMENT avant le 1er import lourd : si une dep
-# manque, on bloque l'app le temps de pip install (peut prendre 30s a 5min
-# selon les deps : EasyOCR + torch font ~2 GB). On affiche le progres
+# manque, on bloque l'app le temps de pip install (peut prendre plusieurs
+# minutes selon les deps). On affiche le progres
 # directement dans la console (pas d'UI Qt encore disponible).
 #
 # Si l'utilisateur n'a pas internet ou pip plante, on tombe en erreur
@@ -128,13 +127,6 @@ _REQUIRED_PACKAGES = [
     ("pynvml",       "nvidia-ml-py"),
 ]
 
-# [0.5] easyocr est le moteur du service OCR de CircusVOIP
-# (circusvoip_ocr_server.py), lance avec ce meme Python ; il tire torch.
-# Inutile quand le launcher fournit Circus OCR (CIRCUS_OCR_URL), et a
-# retirer avec le service EasyOCR. pytesseract est retire : le repli
-# Tesseract etait mort (revue du 28/11, point 7).
-if not os.environ.get("CIRCUS_OCR_URL", "").strip():
-    _REQUIRED_PACKAGES.append(("easyocr", "easyocr"))
 
 
 def _bootstrap_dependencies():
@@ -145,8 +137,8 @@ def _bootstrap_dependencies():
     NOTE PERF : on utilise importlib.util.find_spec() au lieu de
     importlib.import_module(). find_spec verifie qu'un module est
     trouvable sur le sys.path SANS executer son code d'import. C'est
-    crucial pour le temps de boot : import_module('easyocr') tirerait
-    torch + cuda + cv2 + opencv pour ~15s. find_spec('easyocr') ne fait
+    crucial pour le temps de boot : import_module('PySide6') chargerait
+    Qt entier pour plusieurs secondes. find_spec('PySide6') ne fait
     qu'un check de fichier, en quelques ms. Les vrais imports auront
     lieu plus tard, au moment ou les modules sont vraiment necessaires
     (et le cout est alors inevitable).
@@ -178,7 +170,7 @@ def _bootstrap_dependencies():
     for mod_name, pip_name in missing:
         print(f"  - {pip_name}  (import {mod_name})", flush=True)
     print("[BOOTSTRAP] Installation en cours via pip. Cela peut prendre", flush=True)
-    print("            quelques minutes (EasyOCR + torch font ~2 GB).", flush=True)
+    print("            quelques minutes.", flush=True)
     print("=" * 64, flush=True)
 
     # Verifier que pip est disponible. Si non, on ne peut rien faire.
@@ -202,10 +194,9 @@ def _bootstrap_dependencies():
         try:
             # On utilise check=False pour pouvoir collecter les erreurs et
             # passer aux suivantes sans bloquer.
-            # Timeout 30 min : EasyOCR + torch font ~2 GB cumules.
-            # Sur connexion ADSL rurale (~500 KB/s), cela peut prendre
-            # 20-25 min. 10 min etait trop court et causait des echecs
-            # de setup chez certains testeurs.
+            # Timeout 30 min : PySide6 et opencv pesent plusieurs
+            # centaines de Mo, longs a telecharger sur une connexion
+            # lente. 10 min etait trop court chez certains testeurs.
             result = subprocess.run(
                 [sys.executable, "-m", "pip", "install", "--upgrade", pip_name],
                 check=False, capture_output=False, timeout=1800,
@@ -248,7 +239,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QGuiApplication, QScreen, QCursor, QPainter, QPainterPath, QColor, QPen,
-    QFont, QKeyEvent, QMouseEvent, QIcon, QPixmap, QImage, QTextCursor,
+    QFont, QMouseEvent, QIcon, QPixmap, QImage, QTextCursor,
     QImageReader,
 )
 from PySide6.QtWidgets import (
@@ -311,13 +302,11 @@ except ImportError as _e_audio:
 _boot_log("import circusvoip_audio_io termine")
 
 
-# Modules CircusVOIP : core (logique metier headless) et sc_ocr (pipeline
-# OCR autonome). Le client (UI Qt) ne fait que coordonner ces deux modules.
+# Modules CircusVOIP : core (logique metier headless) et zones (parseur du
+# HUD, distances, capture d'ecran). Le client (UI Qt) coordonne les deux.
 #
 # On reutilise specifiquement de circusvoip_core :
-#   - read_coords         : lecture OCR position depuis la zone HUD
-#   - auto_ocr_zone       : calcul auto zone OCR selon resolution
-#   - _ocr_loop_inner     : boucle OCR principale (sign-flip, jump filter...)
+#   - _ocr_loop_inner     : boucle de position (lit Circus OCR, filtres de saut)
 #   - _heartbeat_loop     : ping serveur peridoque
 #   - _run_audio_ws       : WS audio (recv frames distantes + envoi via queue)
 #   - _on_audio_captured  : callback frames capturees -> queue d'envoi
@@ -331,14 +320,14 @@ except Exception as _e_core:
     _CORE_IMPORT_ERROR = str(_e_core)
 _boot_log("import circusvoip_core termine")
 
-# Module OCR autonome (utilise aussi par circusvoip_core).
+# Zones du HUD, distances et capture d'ecran (utilise aussi par le core).
 try:
-    import circusvoip_sc_ocr as _sco
-    _SCO_AVAILABLE = True
-except Exception as _e_sco:
-    _SCO_AVAILABLE = False
-    _SCO_IMPORT_ERROR = str(_e_sco)
-_boot_log("import circusvoip_sc_ocr termine")
+    import circusvoip_zones as _zones
+    _ZONES_AVAILABLE = True
+except Exception as _e_zones:
+    _ZONES_AVAILABLE = False
+    _ZONES_IMPORT_ERROR = str(_e_zones)
+_boot_log("import circusvoip_zones termine")
 
 
 
@@ -3513,283 +3502,6 @@ class NetWorker(QObject):
 
 
 # ======================================================================
-# Calibration zone OCR
-# ======================================================================
-# Reproduit en Qt les classes Tk RegionSelector (client1 ligne 6201) et
-# pick_monitor_interactive (client1 ligne 1037).
-#
-# IMPORTANT : on travaille en COORDONNEES PHYSIQUES (pixels reels), pas
-# en coordonnees logiques Qt. Raison : la zone OCR doit etre passee a
-# mss qui scrute l'ecran en pixels physiques (avec PER_MONITOR_AWARE_V2,
-# mss voit du 3840x2160 sur un 4K@150% par exemple). Si on lui donnait
-# des coordonnees logiques Qt (2560x1440 sur le meme ecran), la zone
-# capturee serait decalee.
-#
-# Conversion : on multiplie les positions/tailles Qt par
-# screen.devicePixelRatio() pour obtenir les valeurs physiques.
-
-class MonitorPickerWindow(QWidget):
-    """Fenetre semi-transparente plein-ecran sur UN moniteur. Click ->
-    selectionne ce moniteur. Echap -> annule.
-    Affichee en parallele sur chaque ecran via plusieurs instances.
-    Communication : signal global sig_picked porte le dict mss du moniteur."""
-
-    sig_picked = Signal(object)  # dict | None (None = annulation)
-
-    def __init__(self, mon: dict, index: int, total: int):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                          | Qt.Tool)
-        self._mon = mon
-        self.setAttribute(Qt.WA_TranslucentBackground, False)
-        self.setWindowOpacity(0.75)
-        # Geometrie en coords logiques Qt : on doit divisier par DPR
-        # parce que mon["left"]/etc sont en pixels physiques (mss).
-        # On retrouve l'ecran Qt qui correspond a ce mon mss.
-        target_screen = self._find_qt_screen_for_mss_mon(mon)
-        if target_screen is not None:
-            geom = target_screen.geometry()
-            self.setGeometry(geom)
-        else:
-            # Fallback : on utilise les coords mss telles quelles
-            self.setGeometry(mon["left"], mon["top"],
-                             mon["width"], mon["height"])
-
-        self.setStyleSheet("background: #0066aa;")
-
-        v = QVBoxLayout(self)
-        lbl = QLabel(
-            f"ECRAN {index+1} / {total}\n\n"
-            f"{mon['width']} x {mon['height']}\n\n"
-            f"Sur quel ecran se trouve\nStar Citizen ?"
-        )
-        lbl.setAlignment(Qt.AlignCenter)
-        lbl.setStyleSheet(
-            "color: white; font-family: Consolas, monospace; "
-            "font-size: 22pt; font-weight: bold;"
-        )
-        v.addWidget(lbl)
-        self.setCursor(QCursor(Qt.PointingHandCursor))
-
-    @staticmethod
-    def _find_qt_screen_for_mss_mon(mon: dict):
-        """Trouve le QScreen qui correspond au moniteur mss (en pixels
-        physiques). Avec PER_MONITOR_AWARE_V2, geometry Qt est en pixels
-        logiques mais position absolue Qt = position physique / DPR.
-        On compare en multipliant Qt par DPR."""
-        for scr in QGuiApplication.screens():
-            g = scr.geometry()
-            dpr = scr.devicePixelRatio()
-            phys_left = int(g.x() * dpr)
-            phys_top = int(g.y() * dpr)
-            phys_w = int(g.width() * dpr)
-            phys_h = int(g.height() * dpr)
-            if (phys_left == mon["left"] and phys_top == mon["top"] and
-                phys_w == mon["width"] and phys_h == mon["height"]):
-                return scr
-        return None
-
-    def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
-            self.sig_picked.emit(self._mon)
-
-    def keyPressEvent(self, event: QKeyEvent):
-        if event.key() == Qt.Key_Escape:
-            self.sig_picked.emit(None)
-
-
-class RegionSelectorWindow(QWidget):
-    """Fenetre noire semi-transparente plein-ecran sur le moniteur choisi.
-    L'utilisateur clique-glisse pour dessiner un rectangle. Au relachement,
-    emet sig_done avec un dict {"left", "top", "width", "height"} en
-    PIXELS PHYSIQUES (pour que mss puisse l'utiliser tel quel).
-    Echap -> annule (sig_done emit None)."""
-
-    sig_done = Signal(object)  # dict | None
-
-    def __init__(self, target_mon: dict, target_screen: QScreen):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                          | Qt.Tool)
-        self._mon = target_mon
-        self._screen = target_screen
-        self._dpr = target_screen.devicePixelRatio() if target_screen else 1.0
-
-        # On positionne via la geometry du QScreen (coords logiques)
-        if target_screen is not None:
-            self.setGeometry(target_screen.geometry())
-        else:
-            # Fallback : utiliser les coords mss en logique en supposant DPR=1
-            self.setGeometry(target_mon["left"], target_mon["top"],
-                             target_mon["width"], target_mon["height"])
-
-        self.setWindowOpacity(0.30)
-        self.setStyleSheet("background: black;")
-        self.setCursor(QCursor(Qt.CrossCursor))
-        self.setMouseTracking(True)
-
-        # Etat de selection
-        self._dragging = False
-        self._start: Optional[QPoint] = None
-        self._end: Optional[QPoint] = None
-
-        # Label d'instruction (coords logiques Qt)
-        self._lbl = QLabel(self)
-        self._lbl.setText(
-            "Cliquez-glissez pour selectionner la zone OCR du HUD Star Citizen\n"
-            "Echap = annuler"
-        )
-        self._lbl.setStyleSheet(
-            "background: rgba(0,0,0,200); color: #00e5ff; "
-            "font-family: Consolas, monospace; font-size: 12pt; "
-            "padding: 10px; border: 1px solid #00e5ff;"
-        )
-        self._lbl.move(20, 20)
-        self._lbl.adjustSize()
-        # showFullScreen ne marche pas sur tous les WMs avec FramelessHint,
-        # on reste en show() simple : la geometry est deja celle de l'ecran.
-
-    def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
-            self._start = event.position().toPoint()
-            self._end = self._start
-            self._dragging = True
-            self.update()
-
-    def mouseMoveEvent(self, event: QMouseEvent):
-        if self._dragging:
-            self._end = event.position().toPoint()
-            self.update()
-
-    def mouseReleaseEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton and self._dragging:
-            self._dragging = False
-            self._end = event.position().toPoint()
-            # Coords logiques Qt
-            x1 = min(self._start.x(), self._end.x())
-            y1 = min(self._start.y(), self._end.y())
-            x2 = max(self._start.x(), self._end.x())
-            y2 = max(self._start.y(), self._end.y())
-            w_log = x2 - x1
-            h_log = y2 - y1
-            if w_log < 20 or h_log < 10:
-                # Trop petit : on annule le rectangle, l'utilisateur peut
-                # recommencer sans fermer la fenetre.
-                self._start = None
-                self._end = None
-                self.update()
-                return
-            # Conversion en coords physiques pour mss :
-            # on ajoute la position de l'ecran (en physique) et on
-            # multiplie la taille par DPR.
-            # screen.geometry().x() est en logique -> *DPR pour physique.
-            scr_x_phys = int(self._screen.geometry().x() * self._dpr)
-            scr_y_phys = int(self._screen.geometry().y() * self._dpr)
-            phys = {
-                "left":   scr_x_phys + int(x1 * self._dpr),
-                "top":    scr_y_phys + int(y1 * self._dpr),
-                "width":  int(w_log * self._dpr),
-                "height": int(h_log * self._dpr),
-                # Gamma : meme heuristique que auto_ocr_zone du client1
-                "gamma":  0.3 if self._mon["width"] >= 3000 else 0.5,
-            }
-            self.sig_done.emit(phys)
-            self.close()
-
-    def keyPressEvent(self, event: QKeyEvent):
-        if event.key() == Qt.Key_Escape:
-            self.sig_done.emit(None)
-            self.close()
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        if self._start and self._end:
-            p = QPainter(self)
-            pen = QPen(QColor("#00e5ff"))
-            pen.setWidth(2)
-            p.setPen(pen)
-            x1 = min(self._start.x(), self._end.x())
-            y1 = min(self._start.y(), self._end.y())
-            x2 = max(self._start.x(), self._end.x())
-            y2 = max(self._start.y(), self._end.y())
-            p.drawRect(x1, y1, x2 - x1, y2 - y1)
-            # Bug fix : p.end() manquait. Coherent avec les 3 autres
-            # paintEvent du fichier (VUMeterWithGate, MicLevelRow,
-            # _make_eye_icon) qui appellent tous p.end(). Sans ca, le
-            # rendu peut etre incomplet sur Windows si le GC est lent.
-            p.end()
-
-
-class CalibrationFlow(QObject):
-    """Orchestrateur de la calibration manuelle.
-
-    Plus de MonitorPicker : l'utilisateur trace directement la zone, et on
-    detecte automatiquement sur quel ecran il a trace en regardant la
-    position du rectangle final. C'est plus simple et plus juste : si SC
-    est sur l'ecran 2, l'utilisateur peut tracer sur l'ecran 2 sans avoir
-    a le declarer d'abord.
-
-    On lance un RegionSelectorWindow par ecran (chacun couvre son moniteur),
-    et on connecte chacun au meme slot _on_region_done. Le premier qui se
-    termine gagne, on ferme tous les autres.
-    """
-
-    sig_calibrated = Signal(object)  # dict | None
-
-    def __init__(self, parent_window):
-        super().__init__()
-        self._parent = parent_window
-        self._selectors: list[RegionSelectorWindow] = []
-
-    def start(self):
-        if not _SCO_AVAILABLE:
-            self.sig_calibrated.emit(None)
-            return
-        try:
-            mons = _sco.list_monitors()
-        except Exception:
-            mons = []
-        if not mons:
-            self.sig_calibrated.emit(None)
-            return
-
-        # Masquer la fenetre principale pour ne pas etre genee
-        try:
-            self._parent.hide()
-        except Exception:
-            pass
-        # Petit delai pour laisser le compositor cacher la fenetre avant
-        # d'ouvrir les selectors plein ecran
-        QTimer.singleShot(150, lambda: self._open_all_selectors(mons))
-
-    def _open_all_selectors(self, mons):
-        for mon in mons:
-            target_screen = MonitorPickerWindow._find_qt_screen_for_mss_mon(mon)
-            if target_screen is None:
-                continue
-            sel = RegionSelectorWindow(mon, target_screen)
-            sel.sig_done.connect(self._on_region_done)
-            sel.show()
-            self._selectors.append(sel)
-        # Donner le focus au premier (necessaire pour que Echap reponde)
-        if self._selectors:
-            self._selectors[0].activateWindow()
-            self._selectors[0].setFocus()
-
-    def _on_region_done(self, zone):
-        # Fermer tous les autres selectors (un seul gagne)
-        for sel in self._selectors:
-            try:
-                sel.close()
-            except Exception:
-                pass
-        self._selectors = []
-        try:
-            self._parent.show()
-        except Exception:
-            pass
-        self.sig_calibrated.emit(zone)
-
-
-# ======================================================================
 # Capture de touche pour Radio PTT
 # ======================================================================
 # Popup modale Qt qui demarre temporairement un listener pynput, capture
@@ -5329,7 +5041,7 @@ def _compute_displayinfo_mask_rect(screen_w: int, screen_h: int) -> tuple[int, i
 # lorsque l'OCR n'avait pas lu de position depuis 20s (DISPLAYINFO_MASK_STALE_S).
 # Quand le joueur ouvre la mobiglass ou le menu options, le HUD
 # DisplayInfo disparait, mais l'OCR continue parfois a "lire" via la
-# derniere position connue cote sc_ocr -> my_pos_ts reste recent -> le
+# derniere position connue -> my_pos_ts reste recent -> le
 # masque continue de couvrir une zone vide, voire cache un bout de la
 # mobiglass ou du menu.
 #
@@ -7023,7 +6735,7 @@ class DisplayInfoMaskWindow(QWidget):
     # ------------------------------------------------------------
     # Hide/show pendant la capture OCR (v0.2 alpha 009)
     # ------------------------------------------------------------
-    # L'OCR (circusvoip_sc_ocr.capture_region) appelle MSS pour capturer
+    # La capture (circusvoip_zones.capture_region) appelle MSS pour capturer
     # la zone des coordonnees du HUD. Si notre masque est visible au
     # moment de cette capture, MSS le voit aussi (sur Windows avec
     # WA_TranslucentBackground, l'API SetWindowDisplayAffinity refuse
@@ -7038,7 +6750,7 @@ class DisplayInfoMaskWindow(QWidget):
     # Coordination :
     #   - Le client expose 2 slots Qt (_slot_hide_for_ocr / _slot_show_after_ocr)
     #     qui s'executent dans le thread Qt principal.
-    #   - circusvoip_sc_ocr.set_capture_callbacks(pre, post) recoit 2
+    #   - circusvoip_zones.set_capture_callbacks(pre, post) recoit 2
     #     fonctions qui invoke ces slots en BlockingQueuedConnection
     #     depuis le thread OCR -> le thread OCR attend que Qt ait
     #     effectivement cache la fenetre AVANT de capturer.
@@ -7097,31 +6809,31 @@ class DisplayInfoMaskWindow(QWidget):
             pass
 
     def _register_ocr_callbacks(self):
-        """Branche les callbacks pre/post capture sur circusvoip_sc_ocr.
+        """Branche les callbacks pre/post capture sur circusvoip_zones.
         A appeler au boot de la fenetre. Les callbacks invoquent les
         slots Qt en BlockingQueuedConnection -> le thread OCR attend
         que Qt ait traite le show/hide AVANT de continuer."""
         try:
-            # _sco est importe directement dans ce module (ligne ~325).
-            # Si l'import a echoue (cas degrade : OCR indispo), _sco
+            # _zones est importe directement dans ce module (ligne ~325).
+            # Si l'import a echoue (cas degrade : OCR indispo), _zones
             # n'existe pas ou est None.
-            sco_mod = _sco if "_sco" in globals() else None
+            sco_mod = _zones if "_zones" in globals() else None
             if sco_mod is None:
                 return
             set_cb = getattr(sco_mod, "set_capture_callbacks", None)
             if set_cb is None:
-                # Version sc_ocr trop ancienne, pas de support callbacks.
+                # Module zones sans support des callbacks.
                 if _CORE_AVAILABLE:
                     try:
                         _core._dbg_log(
-                            "[MASK] sc_ocr.set_capture_callbacks indispo "
+                            "[MASK] zones.set_capture_callbacks indispo "
                             "(version trop ancienne). OCR sera pollue."
                         )
                     except Exception:
                         pass
                 return
             # Wrappers fermeture sur self pour exposer les bons handlers
-            # au module sc_ocr. Les wrappers font le invokeMethod en
+            # au module zones. Les wrappers font le invokeMethod en
             # blocking pour que le thread OCR attende.
             def _pre():
                 try:
@@ -7164,9 +6876,9 @@ class DisplayInfoMaskWindow(QWidget):
 
     def _unregister_ocr_callbacks(self):
         """Debranche les callbacks. A appeler au closeEvent pour eviter
-        que sc_ocr appelle un slot d'une fenetre detruite."""
+        que zones appelle un slot d'une fenetre detruite."""
         try:
-            sco_mod = _sco if "_sco" in globals() else None
+            sco_mod = _zones if "_zones" in globals() else None
             if sco_mod is None:
                 return
             set_cb = getattr(sco_mod, "set_capture_callbacks", None)
@@ -7627,9 +7339,9 @@ def _format_my_pos(pos: dict) -> str:
     # affichage incoherent. La canonicalisation lowercase a aussi un effet
     # de bord positif : "ll" reste lisible la ou "Ll" + Consolas pouvait
     # ressembler a "L1".
-    if _SCO_AVAILABLE:
+    if _ZONES_AVAILABLE:
         try:
-            container = _sco._pretty_container_name(raw_container)
+            container = _zones._pretty_container_name(raw_container)
         except Exception:
             container = raw_container
     else:
@@ -13485,11 +13197,6 @@ class MainWindow(QMainWindow):
         # par session, pas un par tick).
         self._psutil_warned: bool = False
         self._psutil_warned_missing: bool = False
-        # CalibrationFlow : instancie au moment du clic 'Calibrer la zone'.
-        self._calib_flow = None
-        # Liste des MonitorPickerWindow ouvertes pendant l'auto-zone
-        # (calibration sans clic, scan tous les ecrans).
-        self._auto_zone_pickers: list = []
 
         # Updater : manifest distant en attente d'application (s'il y en a)
         self._pending_update: Optional[dict] = None
@@ -14617,24 +14324,10 @@ class MainWindow(QMainWindow):
         self.lbl_zone_info.setWordWrap(True)
         v_zone.addWidget(self.lbl_zone_info)
 
-        h_zone_btns = QHBoxLayout()
-        self.btn_zone_recalc = QPushButton("Recherche automatique")
-        self.btn_zone_recalc.setToolTip(
-            "Le service OCR cherche la ligne Zone: du HUD sur tous les "
-            "ecrans. A faire en jeu, HUD visible.")
-        self.btn_zone_recalc.clicked.connect(self._on_zone_recalc)
-        h_zone_btns.addWidget(self.btn_zone_recalc)
-        # Bouton calibration manuelle
-        self.btn_zone_manual = QPushButton("Calibrer manuellement")
-        self.btn_zone_manual.clicked.connect(self._on_zone_calibrate_manual)
-        h_zone_btns.addWidget(self.btn_zone_manual)
-        h_zone_btns.addStretch(1)
-        v_zone.addLayout(h_zone_btns)
-
         self._refresh_zone_info()
-        # [0.5] La zone vient du service OCR (le core la recopie toutes
-        # les 5 s), et les boutons dependent du moteur, connu seulement
-        # quand le service repond : rafraichi toutes les 2 s.
+        # [0.5] La zone vient de Circus OCR (le core la recopie toutes
+        # les 5 s), et son etat n'est connu que quand il repond :
+        # rafraichi toutes les 2 s.
         self._zone_info_timer = QTimer(self)
         self._zone_info_timer.setInterval(2000)
         self._zone_info_timer.timeout.connect(self._refresh_zone_info)
@@ -17692,55 +17385,22 @@ class MainWindow(QMainWindow):
         except Exception:
             return None
 
-    def _zone_source_cfg(self):
-        """zone_source de la config ("manuel", "auto"), lu une fois : le
-        rafraichissement tourne toutes les 2 s."""
-        if not hasattr(self, "_zone_source_cache"):
-            try:
-                self._zone_source_cache = (
-                    _core._load_client_cfg() or {}).get("zone_source")
-            except Exception:
-                self._zone_source_cache = None
-        return self._zone_source_cache
-
-    def _sauver_zone_cfg(self, source, zone=None):
-        """Retient le choix du joueur. Le service relit une zone "manuel"
-        a son lancement ; "auto" l'en empeche."""
-        self._zone_source_cache = source
-        try:
-            core_cfg = _core._load_client_cfg()
-            core_cfg["zone_source"] = source
-            if zone is not None:
-                core_cfg["zone_coords"] = dict(zone)
-            _core._save_client_cfg(core_cfg)
-        except Exception as e:
-            self._on_log(f"[OCR] Echec ecriture config : {e}")
-
     def _refresh_zone_info(self):
-        """Zone lue par le service OCR, et boutons de calibration.
+        """Etat de Circus OCR et zone qu'il lit.
 
-        [0.5] Le client ne calcule plus la zone : le service la trouve
-        (EasyOCR) ou la connait (Circus OCR), et le core la recopie dans
-        state.zone_coords. Les boutons ne sont montres qu'avec le service
-        EasyOCR de CircusVOIP : la calibration disparaitra avec lui.
+        [0.5] Circus OCR trouve seul la zone du HUD : rien a regler ici. Le
+        core recopie son rectangle dans state.zone_coords (masque, casque).
         """
         if not hasattr(self, "lbl_zone_info"):
             return
         svc = self._service_ocr_ui()
-        easy = bool(svc is not None and svc.est_easyocr())
-        for b in (getattr(self, "btn_zone_recalc", None),
-                  getattr(self, "btn_zone_manual", None)):
-            if b is not None:
-                b.setVisible(easy)
         if svc is None:
-            entete = "Service OCR indisponible."
+            entete = "Lecture de la position indisponible."
+        elif svc.etat == "absent":
+            entete = ("Circus OCR introuvable : installe-le pour que ta "
+                      "position soit lue (proximite, Star Map, Urgence).")
         elif svc.etat != "pret":
-            entete = "Service OCR : demarrage..."
-        elif easy:
-            entete = ("Service EasyOCR de CircusVOIP, zone "
-                      + ("calibree a la main."
-                         if self._zone_source_cfg() == "manuel"
-                         else "automatique."))
+            entete = "Circus OCR : demarrage..."
         else:
             entete = f"Circus OCR ({svc.modele}) : rien a regler."
         z = getattr(state, "zone_coords", None)
@@ -17753,80 +17413,6 @@ class MainWindow(QMainWindow):
         except Exception as e:
             detail = f"(zone illisible : {e})"
         self.lbl_zone_info.setText(entete + "\n" + detail)
-
-    @Slot()
-    def _on_zone_recalc(self):
-        """Recherche automatique de la zone par le service EasyOCR.
-
-        [0.5] Plus de choix d'ecran : le detecteur du 28/11 cherche la
-        ligne Zone: sur tous les ecrans. S'il ne la trouve pas (HUD cache,
-        pas en jeu), le service garde la zone courante et reessaie.
-        """
-        svc = self._service_ocr_ui()
-        if svc is None or not svc.est_easyocr():
-            return
-        if not svc.zone_auto():
-            QMessageBox.warning(
-                self, "CircusVOIP",
-                "Le service OCR ne repond pas. Reessayez dans quelques "
-                "secondes.")
-            return
-        self._sauver_zone_cfg("auto")
-        self._on_log("[OCR] recherche automatique de la zone demandee "
-                     "au service")
-        self._refresh_zone_info()
-        QMessageBox.information(
-            self, "CircusVOIP",
-            "Le service OCR cherche la ligne Zone: sur tous vos ecrans.\n\n"
-            "Restez en jeu, HUD visible : la zone se met a jour d'elle-meme "
-            "des qu'elle est trouvee.")
-
-    @Slot()
-    def _on_zone_calibrate_manual(self):
-        """Lance le flow de calibration manuelle :
-        1. Si plus d'un ecran -> picker bleu sur chaque ecran
-        2. Sur l'ecran choisi : selecteur noir avec rectangle a tracer
-        3. Envoie la zone au service EasyOCR et la garde dans la config.
-        [0.5] Propre au service EasyOCR : disparaitra avec lui."""
-        svc = self._service_ocr_ui()
-        if svc is None or not svc.est_easyocr():
-            return
-        # Garder une ref pour eviter le garbage collect du QObject
-        self._calib_flow = CalibrationFlow(self)
-        self._calib_flow.sig_calibrated.connect(self._on_calibration_result)
-        self._calib_flow.start()
-
-    @Slot(object)
-    def _on_calibration_result(self, zone):
-        """Callback de fin de calibration : zone est un dict ou None."""
-        # Liberer la reference au flow (le QObject sera garbage-collecte)
-        self._calib_flow = None
-        if zone is None:
-            self._on_log("[OCR] Calibration manuelle annulee")
-            return
-        svc = self._service_ocr_ui()
-        envoyee = bool(svc is not None and svc.zone_manuelle(zone))
-        # Gardee dans la config meme si le service n'a pas repondu : il la
-        # relit a son lancement.
-        self._sauver_zone_cfg("manuel", zone)
-        state.zone_coords = dict(zone)
-        self._on_log(f"[OCR] Zone calibree manuellement : "
-                     f"{zone['width']}x{zone['height']} a "
-                     f"({zone['left']},{zone['top']}) "
-                     f"gamma={zone.get('gamma', 0.5)}"
-                     + ("" if envoyee else " -- service OCR injoignable"))
-        self._refresh_zone_info()
-        if envoyee:
-            QMessageBox.information(
-                self, "CircusVOIP",
-                f"Zone calibree : {zone['width']}x{zone['height']} a "
-                f"({zone['left']},{zone['top']})\n\n"
-                "Le service OCR la lit des maintenant.")
-        else:
-            QMessageBox.warning(
-                self, "CircusVOIP",
-                "Zone sauvee, mais le service OCR ne repond pas : elle sera "
-                "prise a son prochain demarrage.")
 
     # ------------------------------------------------------------------
     # Radio PTT + Mode RP + Helmet detection
@@ -20412,7 +19998,7 @@ class MainWindow(QMainWindow):
                 if my_cid != their_cid:
                     d = float("inf")
                 elif _CORE_AVAILABLE:
-                    d = _sco.distance(state.my_pos, pos)
+                    d = _zones.distance(state.my_pos, pos)
                 else:
                     dx = pos.get("x", 0) - state.my_pos.get("x", 0)
                     dy = pos.get("y", 0) - state.my_pos.get("y", 0)
@@ -20970,7 +20556,7 @@ class MainWindow(QMainWindow):
                 if my_cid != their_cid:
                     d = float("inf")
                 elif _CORE_AVAILABLE:
-                    d = _sco.distance(state.my_pos, pos)
+                    d = _zones.distance(state.my_pos, pos)
                 else:
                     dx = pos.get("x", 0) - state.my_pos.get("x", 0)
                     dy = pos.get("y", 0) - state.my_pos.get("y", 0)
@@ -21091,10 +20677,10 @@ class MainWindow(QMainWindow):
     # Init zone OCR
     # ------------------------------------------------------------------
     def _init_zone_ocr(self):
-        """[0.5] Le client ne calcule plus de zone au demarrage : le service
-        OCR la trouve (EasyOCR) ou la connait (Circus OCR), et le core la
-        recopie dans state.zone_coords des qu'il le joint. On lance juste le
-        service ici, pour qu'il charge son moteur au plus tot."""
+        """[0.5] Le client ne calcule plus de zone au demarrage : Circus OCR
+        la trouve seul, et le core la recopie dans state.zone_coords des
+        qu'il le joint. On lance juste le lien ici, pour que Circus OCR
+        demarre au plus tot."""
         if not _CORE_AVAILABLE:
             return
         try:
@@ -22471,9 +22057,8 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
         # Forcer la sortie : les threads daemon importes du client1
-        # (OCR, WS audio, heartbeat) ainsi que les pools internes de
-        # PyTorch/EasyOCR ont des atexit hooks qui attendent leur join().
-        # Ces threads font du GPU compute et ne s'arretent pas
+        # (boucle de position, WS audio, heartbeat) ont des atexit hooks
+        # qui attendent leur join(). Ces threads ne s'arretent pas
         # spontanement, ce qui fait que le process reste suspendu
         # indefiniment apres la fermeture de la fenetre Qt.
         # Le client1 a exactement le meme fix dans son _on_close.
@@ -22501,26 +22086,13 @@ class MainWindow(QMainWindow):
 
 def main():
     # Parsing CLI minimaliste (pas argparse pour eviter une dep et garder
-    # le boot ultra simple). Les flags actuels :
-    #   --debug-ocr    Active la sauvegarde des images du pipeline OCR
-    #                  dans ./circusvoip_debug/. Utile pour diagnostiquer
-    #                  les lectures qui ratent (ex: signe `-` perdu en
-    #                  1080p sur une frame). Throttle 5s + rotation 50.
-    #   --debug-dir=D  Dossier de sauvegarde (defaut : ./circusvoip_debug/)
-    #   -h | --help    Affiche l'aide et quitte.
-    debug_ocr = False
-    debug_dir = None
+    # le boot ultra simple). Seul flag : -h | --help.
     cli_args = sys.argv[1:]
     if "-h" in cli_args or "--help" in cli_args:
         print(
             "Usage : python circusvoip_client.py [options]\n"
             "\n"
             "Options :\n"
-            "  --debug-ocr        Sauvegarde les images du pipeline OCR\n"
-            "                     (raw, easy_in, tess_in, easyocr) pour\n"
-            "                     analyse. Throttle 5s + rotation 50.\n"
-            "  --debug-dir=DIR    Dossier de sauvegarde\n"
-            "                     (defaut : ./circusvoip_debug/).\n"
             "  -h, --help         Affiche cette aide.\n"
         )
         sys.exit(0)
@@ -22529,19 +22101,12 @@ def main():
     # peut emettre un warning et c'est plus propre de les retirer).
     qt_argv = [sys.argv[0]]
     for arg in cli_args:
-        if arg == "--debug-ocr":
-            debug_ocr = True
-        elif arg.startswith("--debug-dir="):
-            debug_dir = arg.split("=", 1)[1]
-        else:
-            # Garder pour Qt (style, platform, etc.)
-            qt_argv.append(arg)
+        # Tout part a Qt (style, platform, etc.)
+        qt_argv.append(arg)
     sys.argv[:] = qt_argv
 
     print(f"[BOOT] CircusVOIP Client2 - {_VERSION_STRING}")
     print(f"[BOOT] Python {sys.version.split()[0]}")
-    if debug_ocr:
-        print(f"[BOOT] DEBUG OCR : actif (--debug-ocr)")
     try:
         import PySide6
         print(f"[BOOT] PySide6 {PySide6.__version__}")
@@ -22600,19 +22165,6 @@ def main():
 
     cfg = _load_cfg()
     _boot_log("config chargee")
-
-    # Activer la sauvegarde debug des images OCR si demande en CLI.
-    # On le fait apres le _load_cfg (au cas ou la config ait un override)
-    # mais avant la creation de MainWindow (qui demarre les threads OCR).
-    # [0.5] C'est le service OCR qui lit l'ecran, donc lui qui sauve les
-    # images : option transmise au service que le client lance (pas a
-    # un service deja en route, ni a Circus OCR).
-    if debug_ocr:
-        try:
-            import circusvoip_ocr_service as _svc_dbg
-            _svc_dbg.demander_images_debogage(debug_dir)
-        except Exception as e:
-            print(f"[BOOT] Impossible d'activer le debug OCR : {e}")
 
     _boot_log("avant MainWindow()")
     win = MainWindow(cfg)

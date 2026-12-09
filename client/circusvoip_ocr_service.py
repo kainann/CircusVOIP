@@ -1,26 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-circusvoip_ocr_service -- acces du client au service OCR (0.5)
+circusvoip_ocr_service -- lien du client avec Circus OCR (0.5)
 ================================================================
 
-Trouve le service OCR, le lance si besoin, garde l'abonnement en vie et
-rend la derniere lecture. Ne parle qu'avec les appels communs a Circus OCR
-(firesstones) et au service EasyOCR de CircusVOIP (circusvoip_ocr_server).
+Trouve Circus OCR (firesstones), le lance si besoin, garde l'abonnement en
+vie et rend la derniere lecture. Circus OCR lit le HUD de Star Citizen :
+CircusVOIP ne lit plus l'ecran lui-meme.
 
 Quel service :
   - CIRCUS_OCR_URL definie (launcher de firesstones) : ce service-la ;
-  - sinon Circus OCR s'il est installe (cle de registre ou dossier par
-    defaut) : http://127.0.0.1:8765, lance depuis son installation ;
-  - sinon le service EasyOCR de CircusVOIP, http://127.0.0.1:8766, lance
-    depuis le dossier du client. CIRCUSVOIP_OCR=easyocr le force (essais).
+  - sinon http://127.0.0.1:8765, lance depuis l'installation de Circus OCR
+    (cle de registre, sinon dossier par defaut).
+
+Sans Circus OCR installe, il n'y a pas de position : l'etat reste
+« absent », et le client le dit au joueur.
 
 Circus OCR n'est pas modifie : c'est ce module qui s'adapte a ses reponses
 (build 15 : texte lu en liste, journal de la hierarchie sous "log").
-
-Le client n'a pas a savoir quel moteur lit l'ecran. Seule exception, qui
-disparaitra avec EasyOCR : la calibration manuelle, a ne montrer que si
-est_easyocr() est vrai.
 
 Usage :
     ocr = ServiceOcr(journal=_dbg_log)
@@ -37,27 +34,22 @@ import json
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-DEFAULT_PORT = 8766            # service EasyOCR de CircusVOIP
-CIRCUS_OCR_PORT = 8765         # Circus OCR (firesstones)
+CIRCUS_OCR_PORT = 8765
 _ENV_URL = (os.environ.get("CIRCUS_OCR_URL") or "").strip()
-# "easyocr" : service EasyOCR meme si Circus OCR est installe ; "circus" :
-# Circus OCR meme s'il n'est pas trouve (essais).
-_CHOIX = (os.environ.get("CIRCUSVOIP_OCR") or "").strip().lower()
+URL = _ENV_URL.rstrip("/") if _ENV_URL else f"http://127.0.0.1:{CIRCUS_OCR_PORT}"
 
 # Unique par processus : deux clients du meme nom s'ecraseraient.
 CLIENT_ID = f"circusvoip-{os.getpid()}"
 # line-1 = la zone la plus proche du joueur, celle de la proximite. La
-# chaine des zones parentes (app Urgence) passe par hierarchie().
+# chaine des zones parentes (app Urgence, Star Map) passe par hierarchie().
 LIGNES = ["line-1"]
 
-_ICI = os.path.dirname(os.path.abspath(__file__))
 # Pas de proxy vers 127.0.0.1, meme si le PC en declare un.
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -82,64 +74,8 @@ def _call(method, path, body=None, timeout=2.0):
 
 
 # ----------------------------------------------------------------------
-#  Lancement
+#  Lancement de Circus OCR
 # ----------------------------------------------------------------------
-
-# Options ajoutees quand le client lance le service EasyOCR lui-meme.
-OPTIONS_SERVICE = []
-
-
-def demander_images_debogage(dossier=None):
-    """--debug-ocr du client : c'est le service qui lit l'ecran, c'est donc
-    lui qui sauve les images. Sans effet sur un service deja lance (par une
-    session precedente, ou Circus OCR)."""
-    OPTIONS_SERVICE[:] = ["--debug-ocr",
-                          dossier or os.path.join(_ICI, "circusvoip_debug")]
-
-
-def _environnement_service():
-    """Environnement du client, plus les dossiers que son lanceur a ajoutes
-    a sys.path (torch_runtime\\ par exemple) : le service doit trouver les
-    memes modules que le client, que le lanceur les ait donnes par
-    PYTHONPATH ou en modifiant sys.path."""
-    env = dict(os.environ)
-    prefixes = tuple(os.path.normcase(os.path.abspath(p))
-                     for p in {sys.prefix, sys.base_prefix, sys.exec_prefix} if p)
-    ici = os.path.normcase(_ICI)
-    extra = []
-    for p in sys.path:
-        if not p or not os.path.isdir(p):
-            continue
-        n = os.path.normcase(os.path.abspath(p))
-        if (n == ici or p in extra
-                or any(n == x or n.startswith(x + os.sep) for x in prefixes)):
-            continue
-        extra.append(p)
-    if extra:
-        avant = env.get("PYTHONPATH")
-        env["PYTHONPATH"] = os.pathsep.join(extra + ([avant] if avant else []))
-    return env
-
-
-def _lancer_service_circusvoip():
-    """Lance circusvoip_ocr_server.py avec le Python du client, sans
-    fenetre, et les memes chemins de modules (torch compris). Il s'arrete
-    seul 60 s apres le depart du dernier abonne."""
-    script = os.path.join(_ICI, "circusvoip_ocr_server.py")
-    if not os.path.isfile(script):
-        return False
-    port = urllib.parse.urlsplit(URL).port or DEFAULT_PORT
-    try:
-        subprocess.Popen(
-            [sys.executable, "-B", script, "--port", str(port)] + OPTIONS_SERVICE,
-            cwd=_ICI, env=_environnement_service(),
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, close_fds=True)
-    except OSError:
-        return False
-    return True
-
 
 def _dossier_circus_ocr():
     """Dossier de Circus OCR : cle ecrite par son installateur
@@ -163,9 +99,9 @@ def _commande_circus_ocr(dossier, port):
     """Commande de lancement de Circus OCR, selon sa version installee.
 
     Build 15 et suivantes (Rust) : bin\\circus-ocr.exe. On lui demande de
-    s'arreter 60 s apres le depart de son dernier abonne, comme le service
-    EasyOCR : lance par nous, il ne doit pas survivre au client. Lance par
-    un autre outil, il garde son propre reglage.
+    s'arreter 60 s apres le depart de son dernier abonne : lance par nous,
+    il ne doit pas survivre au client. Lance par un autre outil, il garde
+    son propre reglage.
     Build 14 et avant (Python) : runtime\\python.exe -m circus_ocr."""
     if not dossier:
         return None, None
@@ -180,9 +116,10 @@ def _commande_circus_ocr(dossier, port):
     return None, None
 
 
-def _lancer_circus_ocr():
-    """Lance Circus OCR detache (sans fenetre). Port pris par un autre
-    programme : il s'arrete aussitot, et on reessaie 30 s plus tard."""
+def lancer_service():
+    """Lance Circus OCR detache (sans fenetre), sur le port de URL. False
+    s'il n'est pas installe. Port pris par un autre programme : il
+    s'arrete aussitot, et on reessaie 30 s plus tard."""
     port = urllib.parse.urlsplit(URL).port or CIRCUS_OCR_PORT
     commande, dossier = _commande_circus_ocr(_dossier_circus_ocr(), port)
     if not commande:
@@ -196,27 +133,6 @@ def _lancer_circus_ocr():
     except OSError:
         return False
     return True
-
-
-def _choisir_service():
-    """(URL, EXTERNE) : EXTERNE = Circus OCR plutot que le service EasyOCR."""
-    if _ENV_URL:
-        return _ENV_URL.rstrip("/"), True
-    circus = f"http://127.0.0.1:{CIRCUS_OCR_PORT}"
-    if _CHOIX == "circus":
-        return circus, True
-    if _CHOIX != "easyocr" and _commande_circus_ocr(_dossier_circus_ocr(),
-                                                    CIRCUS_OCR_PORT)[0]:
-        return circus, True
-    return f"http://127.0.0.1:{DEFAULT_PORT}", False
-
-
-URL, EXTERNE = _choisir_service()
-
-
-def lancer_service():
-    """Lance le service attendu a URL. False s'il n'y a rien a lancer."""
-    return _lancer_circus_ocr() if EXTERNE else _lancer_service_circusvoip()
 
 
 # ----------------------------------------------------------------------
@@ -274,8 +190,9 @@ class ServiceOcr:
     """Garde l'abonnement en vie dans un thread et rend la derniere lecture.
 
     etat  : absent | demarrage | pret
-    modele: "easyocr" pour le service de CircusVOIP ; autre chose pour
-            Circus OCR (son modele, par exemple displayinfo-27)."""
+            absent = Circus OCR ne repond pas et n'a pas pu etre lance
+            (pas installe, en general).
+    modele: celui annonce par Circus OCR (par exemple displayinfo-27)."""
 
     def __init__(self, max_hz=3.0, battement_s=10.0, lignes=None, journal=None):
         self.max_hz = max_hz            # lectures par seconde demandees
@@ -287,6 +204,7 @@ class ServiceOcr:
         self._journal = journal or (lambda _m: None)
         self._dernier_ts = None
         self._lecture_montree = False
+        self._absence_signalee = False
         self._stop = threading.Event()
         self._fil = None
 
@@ -300,7 +218,7 @@ class ServiceOcr:
 
     def stop(self):
         self._stop.set()
-        # Le service s'arrete seul 60 s plus tard s'il n'a plus d'abonne.
+        # Circus OCR s'arrete seul 60 s plus tard s'il n'a plus d'abonne.
         # Ne jamais appeler /shutdown : d'autres outils peuvent l'utiliser.
         _call("DELETE", f"/subscriptions/{CLIENT_ID}", timeout=1.0)
 
@@ -310,16 +228,25 @@ class ServiceOcr:
             code, sante = _call("GET", "/health", timeout=1.0)
             if code != 200:
                 if self.etat == "pret":
-                    self._journal(f"[OCR SERVICE] service perdu ({URL})")
+                    self._journal(f"[OCR SERVICE] Circus OCR perdu ({URL})")
                 maintenant = time.monotonic()
                 if maintenant >= prochain_lancement:   # une tentative toutes les 30 s
                     lance = lancer_service()
                     self.etat = "demarrage" if lance else "absent"
-                    self._journal(f"[OCR SERVICE] service absent ({URL}) : "
-                                  + ("lancement" if lance else "rien a lancer"))
+                    if lance:
+                        self._journal(f"[OCR SERVICE] lancement de Circus OCR ({URL})")
+                    elif not self._absence_signalee:
+                        # Une fois : la tentative se repete toutes les 30 s.
+                        self._absence_signalee = True
+                        self._journal(
+                            f"[OCR SERVICE] Circus OCR introuvable ({URL}) : "
+                            + ("il ne repond pas a l'adresse du launcher"
+                               if _ENV_URL else "il n'est pas installe")
+                            + ". Pas de position tant qu'il manque.")
                     prochain_lancement = maintenant + 30.0
                 self._stop.wait(2.0)
                 continue
+            self._absence_signalee = False
             sante = sante if isinstance(sante, dict) else {}
             self.modele = sante.get("model") or sante.get("service")
             reabonner = self._reabonner
@@ -344,7 +271,7 @@ class ServiceOcr:
         lecture vide : c'est la meme capture qu'au tour precedent, a ne pas
         compter comme un echec.
 
-        etat : celui du service ("detected", "waiting-for-displayinfo",
+        etat : celui de Circus OCR ("detected", "waiting-for-displayinfo",
         "waiting-for-game"...), ou "absent" / "demarrage" cote client."""
         code, data = _call("GET", "/broker/latest?lineIds=" + ",".join(self.lignes),
                            timeout=1.0)
@@ -378,32 +305,14 @@ class ServiceOcr:
             self.max_hz = max_hz
             self._reabonner = True
 
-    def est_easyocr(self):
-        """Vrai avec le service EasyOCR de CircusVOIP : seul cas ou montrer
-        la calibration manuelle."""
-        return self.modele == "easyocr"
-
     def rectangles(self):
         """Rectangles des lignes lues, en pixels d'ecran (masque, casque)."""
         code, data = _call("GET", "/lines", timeout=1.0)
         return (data or {}).get("lines") if code == 200 else None
 
     def hierarchie(self, double_lecture=False, timeout=40.0):
-        """Chaine des zones (app Urgence). Peut prendre plusieurs secondes
-        avec EasyOCR : a appeler hors du thread de l'interface."""
+        """Chaine des zones (app Urgence, Star Map). A appeler hors du
+        thread de l'interface."""
         code, data = _call("POST", "/hierarchy",
                            {"doubleRead": bool(double_lecture)}, timeout=timeout)
         return _normaliser_hierarchie(data) if code == 200 else None
-
-    # -- calibration : service EasyOCR seulement -------------------------
-
-    def zone(self):
-        code, data = _call("GET", "/displayinfo", timeout=1.0)
-        return data if code == 200 else None
-
-    def zone_auto(self):
-        return _call("PUT", "/displayinfo", {"mode": "auto"})[0] == 200
-
-    def zone_manuelle(self, region):
-        return _call("PUT", "/displayinfo",
-                     {"mode": "manual", "region": dict(region)})[0] == 200

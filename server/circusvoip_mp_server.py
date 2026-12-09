@@ -266,12 +266,22 @@ class MpServer:
         lo["members"].pop(name, None)
         self._lobby_of.pop(name, None)
         # Hote parti OU plus assez de monde -> on dissout.
-        if name == lo["host"] or not lo["members"]:
+        # [BUILD 81 14/11/2026] Le commentaire disait "plus assez de
+        # monde -> on dissout" mais le code ne le faisait pas. Au Billard
+        # (2 joueurs), si l'invite partait en cours de partie, l'hote
+        # restait devant une table ou le tour de l'adversaire ne venait
+        # jamais. On dissout donc aussi une partie EN COURS tombee sous
+        # le minimum du jeu. Un salon encore en attente n'est pas
+        # concerne : l'hote peut y attendre un autre joueur.
+        _mn, _ = GAME_CAPS.get(lo["game"], DEFAULT_CAP)
+        _trop_peu = (lo["state"] == "playing" and len(lo["members"]) < _mn)
+        if name == lo["host"] or not lo["members"] or _trop_peu:
             remaining = list(lo["members"].keys())
             self.lobbies.pop(lobby_id, None)
             for m in remaining:
                 self._lobby_of.pop(m, None)
-            reason = "host_left" if name == lo["host"] else "empty"
+            reason = ("host_left" if name == lo["host"]
+                      else "not_enough" if remaining else "empty")
             return [(m, {"type": "mp_closed", "lobby_id": lobby_id,
                          "reason": reason}) for m in remaining]
         # Sinon : juste un membre en moins -> update aux restants.

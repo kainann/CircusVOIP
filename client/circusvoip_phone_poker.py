@@ -293,6 +293,10 @@ class PokerApp(PhoneApp):
         if self._phase in ("lobby", "playing", "match_over"):
             self._bot_timer.stop()
             self._turn_timer.stop()
+            # [BUILD 81 14/11/2026] Retour pendant une partie reseau : on
+            # quitte aussi le salon (le Billard le faisait deja).
+            if self._is_net:
+                self._quitter_partie_reseau()
             if self._phase == "lobby" and self._lobby_for_mp:
                 # On annule la creation multi -> retour a l'ecran creer/rejoindre.
                 self._lobby_for_mp = False
@@ -304,6 +308,25 @@ class PokerApp(PhoneApp):
             self.update()
             return True
         return False
+
+    def _quitter_partie_reseau(self):
+        """[BUILD 81 14/11/2026] Sort proprement d'une partie reseau :
+        quitte le salon cote serveur et repasse en mode local.
+
+        Sans cela, _is_net restait vrai apres un retour au menu. Une
+        partie solo lancee ensuite se figeait (les bots ne jouent pas en
+        mode reseau) et le serveur refusait toute nouvelle partie multi
+        ("Deja dans une partie"), le joueur etant toujours inscrit dans
+        l'ancien salon.
+        """
+        self._is_net = False
+        self._applying_remote = False
+        self._net_advance_pending = False
+        if self._mp is not None:
+            try:
+                self._mp.leave()
+            except Exception:
+                pass
 
     def _menu_activate(self):
         """Active le bouton selectionne du menu d'accueil."""
@@ -439,6 +462,14 @@ class PokerApp(PhoneApp):
                            if reason == "host_left" else "Partie fermée.")
         self._mp_roster = []
         self._mp_host = None
+        # [BUILD 81 14/11/2026] Le salon n'existe plus : la partie reseau
+        # est finie. Sans cette remise a zero, _is_net restait vrai et la
+        # partie solo suivante se figeait.
+        self._is_net = False
+        self._applying_remote = False
+        self._net_advance_pending = False
+        self._bot_timer.stop()
+        self._turn_timer.stop()
         self._phase = "mp"
         self.update()
 
@@ -523,6 +554,11 @@ class PokerApp(PhoneApp):
         buyin, sb, bb = self._stake_presets[self._stake_idx]
         self._buyin = buyin
         n = self._player_presets[self._players_idx]
+        # [BUILD 81 14/11/2026] Une partie solo est locale, quoi qu'il
+        # soit arrive avant.
+        self._is_net = False
+        self._applying_remote = False
+        self._net_advance_pending = False
         names = ["Toi"] + [f"Bot {i}" for i in range(1, n)]
         self.game = pe.HoldemGame(names, stacks=buyin, sb=sb, bb=bb,
                                   rng=random.Random())

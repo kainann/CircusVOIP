@@ -29,10 +29,9 @@ recherche, deselectionner, remonter d'un niveau, puis accueil.
 Position du joueur (seulement quand la carte est visible) :
   - toutes les POSITION_MS, la ligne 1 du HUD deja lue par le client
     (aucune lecture d'ecran en plus) ; elle suffit a pied dehors ;
-  - sinon la chaine complete (/hierarchy, comme l'Urgence) : toutes les
-    CHAINE_CIRCUS_S avec Circus OCR, CHAINE_EASYOCR_S avec EasyOCR ; avec
-    Circus OCR, une lecture toutes les APPRENTISSAGE_S meme a pied, pour
-    apprendre l'identifiant du systeme ;
+  - sinon la chaine complete (/hierarchy, comme l'Urgence) toutes les
+    CHAINE_CIRCUS_S ; une lecture toutes les APPRENTISSAGE_S meme a pied,
+    pour apprendre l'identifiant du systeme ;
   - bouton ◎ : la carte va sur le joueur et le suit, jusqu'a ce qu'on la
     bouge. A chaque ouverture (app lancee, ou telephone rouvert par F6),
     elle va sur l'astre ou il se trouve si sa position est connue.
@@ -93,9 +92,8 @@ SUIVI_MS = 200              # filet : la fenetre de la carte suit la zone
 FOND = "#05070d"
 # Position du joueur (cf. en-tete)
 POSITION_MS = 1000          # lecture de la ligne 1, mise a jour du point
-CHAINE_CIRCUS_S = 2.0       # chaine complete avec Circus OCR (~35-80 ms)
-CHAINE_EASYOCR_S = 15.0     # chaine complete avec EasyOCR (plusieurs secondes)
-APPRENTISSAGE_S = 30.0      # Circus OCR, a pied : apprendre l'identifiant du systeme
+CHAINE_CIRCUS_S = 2.0       # chaine complete (~35-80 ms avec Circus OCR)
+APPRENTISSAGE_S = 30.0      # a pied : apprendre l'identifiant du systeme
 LIGNE_FRAICHE_S = 5.0       # ligne d'astre recente : la chaine est inutile
 ANCIENNE_S = 15.0           # au-dela, le point passe en gris (« il y a ... »)
 OUVERTURE_S = 20.0          # a l'ouverture, aller sur le joueur si connu d'ici la
@@ -2423,7 +2421,6 @@ class StarMapApp(PhoneApp):
         self._ligne_astre = -1e9            # derniere ligne 1 d'astre (monotonic)
         self._derniere_chaine = -1e9
         self._lecture = False
-        self._easyocr = None
         self._vieux = None
         self._messager = _Messager(self)
         self._messager.chaine_lue.connect(self._chaine_lue)
@@ -2670,14 +2667,6 @@ class StarMapApp(PhoneApp):
         ts = getattr(getattr(core, "state", None), "my_pos_ts", None) if core else None
         return pos, (float(ts) if ts else None)
 
-    def _est_easyocr(self):
-        if self._easyocr is None:
-            try:
-                self._easyocr = bool(_core()._service_ocr().est_easyocr())
-            except Exception:
-                return False                        # inconnu : redemande au tour suivant
-        return self._easyocr
-
     def _tic_position(self):
         v = self._vue
         if self._pos is None or v is None or not v.fen.isVisible():
@@ -2698,12 +2687,11 @@ class StarMapApp(PhoneApp):
             self._derniere_chaine = maintenant
             change = change or rapide == "change"
         if not self._lecture and not rapide:
-            easy = self._est_easyocr()
             depuis = maintenant - self._derniere_chaine
             if maintenant - self._ligne_astre > LIGNE_FRAICHE_S:
-                if depuis >= (CHAINE_EASYOCR_S if easy else CHAINE_CIRCUS_S):
+                if depuis >= CHAINE_CIRCUS_S:
                     self._lancer_chaine()
-            elif not easy and depuis >= APPRENTISSAGE_S:
+            elif depuis >= APPRENTISSAGE_S:
                 self._lancer_chaine()               # apprendre l'identifiant du systeme
         age = self._pos.age(maintenant)
         vieux = age is not None and age > ANCIENNE_S
@@ -2727,7 +2715,7 @@ class StarMapApp(PhoneApp):
                          name="starmap-chaine", daemon=True).start()
 
     def _lire_chaine(self, t0):
-        """Fil a part : la lecture prend plusieurs secondes avec EasyOCR."""
+        """Fil a part : la reponse de Circus OCR peut tarder."""
         hier = None
         try:
             rep = _core()._service_ocr().hierarchie(double_lecture=False, timeout=20.0)
@@ -2759,10 +2747,7 @@ class StarMapApp(PhoneApp):
     # -------------------------------------------------- lignes 1 a 4 en continu (06/12)
     def _lecteur(self):
         """Lecteur du HUD (lignes 1 a 4 et CamDir), actif tant que la carte
-        est visible ; None avec EasyOCR ou s'il est indisponible."""
-        if self._est_easyocr():
-            self._arreter_camdir()
-            return None
+        est visible ; None s'il est indisponible."""
         if self._camdir is None:
             try:
                 import circusvoip_carte_gps as cg
@@ -3384,9 +3369,6 @@ class StarMapApp(PhoneApp):
         if etat.get("mode") != "boussole" or not m or m.get("cap") is None or not p:
             self._tic_regard.stop()
             return None, None
-        if self._est_easyocr():
-            self._tic_regard.stop()
-            return None, "CamDir non lu avec EasyOCR"
         lec = self._lecteur()
         if lec is None:
             return None, "CamDir indisponible"

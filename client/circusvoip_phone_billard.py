@@ -92,7 +92,7 @@ class ProximityGate:
 
     En test : always_open=True force is_near() à True (jeu toujours visible).
 
-    Le format des positions/billards reprend celui de circusvoip_sc_ocr :
+    Le format des positions/billards reprend celui de circusvoip_zones :
         {"zone": str, "x": float, "y": float, "z": float}
     La distance est euclidienne 3D, comme scocr.distance().
     """
@@ -188,7 +188,7 @@ BILLIARD_TABLES = [
     {"name": "Carrack",       "zone": "anvl_carrack", "x": 6.71, "y": 19.27, "z": -5.56},
     # MISC Starlancer MAX : releve 30/07/2026 (HUD "MISC_Starlancer_Max_862820860613"
     # -> zone canonique OCR "misc_starlancer_max", deja presente dans
-    # _KNOWN_ZONES_SHIPS de circusvoip_sc_ocr.py).
+    # _KNOWN_ZONES_SHIPS de circusvoip_zones.py).
     # Coords relevees ALLONGE SUR LA TABLE : ce sont donc celles du billard
     # lui-meme, pas d'un point voisin -- le rayon de 4 m est bien centre.
     # Coords LOCALES au vaisseau comme pour le Carrack : une seule entree
@@ -198,6 +198,13 @@ BILLIARD_TABLES = [
     # ObjectContainer_Commercial), donc _TABLE_RADIUS pourrait etre elargi
     # sans risque de collision si l'icone s'avere trop capricieuse.
     {"name": "Starlancer MAX", "zone": "misc_starlancer_max", "x": 0.97, "y": 8.79, "z": 1.40},
+    # [BUILD 81 14/11/2026] RSI Constellation Centaurus (zone canonique
+    # ajoutee a _KNOWN_ZONES_SHIPS dans le meme build). Coords LOCALES au
+    # vaisseau, comme le Carrack et le Starlancer MAX.
+    # A CONFIRMER : on ne sait pas si le releve a ete fait SUR la table
+    # ou a cote. Si l'icone n'apparait qu'en s'eloignant de la table, le
+    # journal [BILLARD] donne la distance : corriger les coords d'autant.
+    {"name": "Constellation Centaurus", "zone": "rsi_constellation_mk5_centaurus", "x": -0.61, "y": 10.24, "z": 0.21},
 ]
 
 
@@ -522,7 +529,9 @@ class BilliardApp(PhoneApp):
 
     def _on_mp_closed(self, reason):
         self._mp_notice = ("Partie fermée : l'adversaire est parti."
-                           if reason == "host_left" else "Partie fermée.")
+                           # [BUILD 81 14/11/2026] "not_enough" :
+                           # l'invite est parti (serveur du build 81).
+                           if reason in ("host_left", "not_enough") else "Partie fermée.")
         self._mp_roster = []
         self._mp_host = None
         self._is_net = False
@@ -608,7 +617,9 @@ class BilliardApp(PhoneApp):
         pot_r = (sum(1 for b in self._balls if b.kind == "red" and b.potted)
                  - before.get("red", 0))
         black_pot = any(b.kind == "black" and b.potted for b in self._balls)
-        cue_pot = self._cue.potted
+        # [BUILD 81 14/11/2026] cf. _tick : la blanche a deja ete
+        # replacee quand on arrive ici.
+        cue_pot = self._cue.potted or getattr(self, "_net_cue_tombee", False)
         mycol = self._net_colors[shooter]
 
         if black_pot:
@@ -627,7 +638,9 @@ class BilliardApp(PhoneApp):
         elif cue_pot:
             # Faute : blanche replacee, main a l'adversaire.
             self._cue.potted = False
-            self._cue.x, self._cue.y = 0.5, 1.5
+            # [BUILD 81 14/11/2026] Emplacement LIBRE, comme dans
+            # _tick : (0.5, 1.5) peut etre occupe par une autre bille.
+            self._cue.x, self._cue.y = self._free_spot(0.5, 1.5)
             self._cue.vx = self._cue.vy = 0.0
             self._net_turn = 1 - shooter
         else:
@@ -767,6 +780,11 @@ class BilliardApp(PhoneApp):
         self._check_pockets()
         if not self._balls_moving():
             self._anim.stop()
+            # [BUILD 81 14/11/2026] On retient que la blanche est tombee
+            # AVANT de la replacer : _net_resolve_rest, appele plus bas,
+            # la retrouvait toujours sur la table et n'appliquait donc
+            # jamais la faute (ni "noire + blanche").
+            self._net_cue_tombee = bool(self._cue.potted)
             if self._cue.potted:
                 # remet la blanche en jeu à un emplacement LIBRE (évite tout
                 # chevauchement figé avec une autre bille).

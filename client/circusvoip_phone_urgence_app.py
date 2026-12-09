@@ -42,7 +42,7 @@ secouriste ailleurs.
 
 --- La capture ne bloque pas l'interface ---
 
-Elle prend 4 a 9 secondes (deux passes EasyOCR par essai). Dans le
+Elle peut prendre plusieurs secondes (chaine des zones). Dans le
 thread UI, le telephone se figerait -- et on ne distinguerait pas un
 OCR lent d'un plantage. Elle tourne dans un QThread PARENTE : sans
 parent Qt, l'objet C++ peut etre detruit pendant que le thread tourne,
@@ -151,13 +151,13 @@ def _zone_ocr():
         if isinstance(z, dict) and "left" in z and "width" in z:
             z = dict(z)
             if "gamma" not in z:
-                import circusvoip_sc_ocr as ocr
+                import circusvoip_zones as ocr
                 z["gamma"] = ocr.auto_ocr_zone().get("gamma", 0.5)
             return z, "config"
     except Exception:
         pass
     try:
-        import circusvoip_sc_ocr as ocr
+        import circusvoip_zones as ocr
         return ocr.auto_ocr_zone(), "auto"
     except Exception:
         return None, "aucune"
@@ -273,7 +273,7 @@ class _Captureur(QThread):
         simple = not self._double
         t0 = time.time()
         try:
-            import circusvoip_sc_ocr as ocr
+            import circusvoip_zones as ocr
             import circusvoip_core as core
             service = core._service_ocr()
         except Exception:

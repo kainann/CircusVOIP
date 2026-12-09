@@ -381,6 +381,56 @@ _last_pos_time: dict = {}  # dernier timestamp par joueur (pour dt)
 _AUTH_REGISTRY_FILE = _BASE_DIR / "circusvoip_auth_tickets.json"
 _auth_registry = AuthRegistry(_AUTH_REGISTRY_FILE, ttl_sec=120.0)
 
+# [BUILD 81 14/11/2026] Bug #16 : "invalid_ticket" apres une coupure audio.
+#
+# Le ticket etait emis UNE fois, dans le welcome, pour 120 s, et jamais
+# prolonge. Or le client relance sa connexion audio avec ce MEME ticket
+# (toutes les 3 s) tant que sa connexion positions tient. Si l'audio
+# tombait plus de 120 s apres le welcome, le serveur audio refusait le
+# ticket, perime, et le client arretait definitivement son fil audio
+# ("Reconnecte-toi au serveur principal") -- alors qu'il etait toujours
+# connecte et authentifie ici. Chaque refus comptait en plus comme un
+# echec d'authentification pour son IP.
+#
+# Correctif : tant que le joueur est connecte ici, son ticket est
+# prolonge. Le client envoie un ping toutes les 10 s ; on reecrit le
+# ticket au plus toutes les _TICKET_RENOUVELLEMENT_S secondes, ce qui
+# laisse une marge de 90 s sur les 120 et limite les ecritures du
+# fichier partage (une par joueur toutes les 30 s).
+#
+# Le ticket reste a duree courte : il meurt 120 s apres le dernier ping,
+# et il est toujours revoque a la deconnexion.
+_TICKET_RENOUVELLEMENT_S = 30.0
+
+
+def _renouveler_ticket_audio(info: dict) -> bool:
+    """Prolonge le ticket audio d'un joueur connecte. True si reecrit.
+
+    On ne prolonge qu'un ticket ENCORE VALIDE dans le registre. C'est ce
+    qui protege une reconnexion : issue() retire les anciens tickets du
+    meme pseudo, donc si ce joueur s'est reconnecte entre-temps, le
+    ticket de l'ancienne connexion n'y est plus. Le reecrire sans
+    verifier retirerait a son tour le ticket NEUF, et c'est la nouvelle
+    connexion qui se ferait refuser par le serveur audio.
+    """
+    try:
+        ticket = info.get("audio_ticket")
+        nom = info.get("name")
+        if not ticket or not nom:
+            return False
+        maintenant = time.time()
+        if (maintenant - info.get("ticket_renouvele_ts", 0.0)
+                < _TICKET_RENOUVELLEMENT_S):
+            return False
+        info["ticket_renouvele_ts"] = maintenant
+        if _auth_registry.verify(ticket) != nom:
+            return False
+        _auth_registry.issue(nom, ticket)
+        return True
+    except Exception:
+        # Best-effort : un ping ne doit jamais faire tomber la connexion.
+        return False
+
 # [P5 - rate limiting] Quota de messages par client deja authentifie.
 # 50 messages/s en regime permanent, 100 de reserve pour les rafales.
 # Protege contre un membre malveillant qui flood pos/ping/etc.
@@ -1221,6 +1271,57 @@ def _track_dead_broadcast(ws, fn_name: str):
         # Robustesse : si pour une raison X le log echoue, on ne casse
         # pas la chaine de cleanup. Le clients.pop() qui suit DOIT marcher.
         pass
+
+
+# [BUILD 81 21/11/2026] Biometrie partagee au canal radio.
+#
+# Un client qui a coche "Partager ma biometrie" envoie {"type": "bio",
+# "vie", "bpm"} (au plus deux fois par seconde) lu dans la
+# telemetrie locale de Star Citizen. Le serveur le relaie aux SEULS
+# joueurs du meme canal radio, sans l'emetteur.
+#
+# Ce n'est PAS _broadcast_channel : celui-ci recopie aussi chaque message
+# aux consoles d'administration. Des donnees de sante n'ont rien a y faire.
+# Rien n'est stocke ni journalise ici. Un joueur sans canal ne partage
+# avec personne. {"stop": true} demande aux autres d'effacer la ligne
+# (partage decoche).
+def _bio_borne(v, mini, maxi):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+        return None
+    return round(float(max(mini, min(maxi, v))), 1)
+
+
+async def _relayer_bio(sender_ws, data: dict):
+    info = clients.get(sender_ws)
+    if not info:
+        return
+    canal = info.get("channel")
+    if not canal:
+        return
+    nom = info.get("name")
+    if data.get("stop"):
+        payload = {"type": "bio", "name": nom, "stop": True}
+    else:
+        vie = _bio_borne(data.get("vie"), 0.0, 100.0)
+        bpm = _bio_borne(data.get("bpm"), 0.0, 300.0)
+        if vie is None and bpm is None:
+            return
+        payload = {"type": "bio", "name": nom, "vie": vie, "bpm": bpm}
+    message = json.dumps(payload)
+    size = len(message.encode("utf-8"))
+    dead = []
+    for ws, autre in list(clients.items()):
+        if ws is sender_ws or autre.get("channel") != canal:
+            continue
+        try:
+            await ws.send(message)
+        except Exception:
+            dead.append(ws)
+            continue
+        _count_out(ws, size)
+    for ws in dead:
+        _track_dead_broadcast(ws, "_relayer_bio")
+        clients.pop(ws, None)
 
 
 async def _broadcast_admins(message: str):
@@ -4324,6 +4425,9 @@ async def handler(ws):
             elif msg_type == "ping":
                 if ws in clients:
                     clients[ws]["last_seen"] = time.time()
+                    # [BUILD 81 14/11/2026] Bug #16 : le ticket audio vit
+                    # tant que le joueur est connecte.
+                    _renouveler_ticket_audio(clients[ws])
                 await ws.send(json.dumps({"type": "pong"}))
 
             elif msg_type == "sc_offline":
@@ -4356,6 +4460,11 @@ async def handler(ws):
                         "name": cname,
                         "helmet_on": helmet_on,
                     }))
+
+            elif msg_type == "bio":
+                # [BUILD 81 21/11/2026] cf. _relayer_bio.
+                if ws in clients:
+                    await _relayer_bio(ws, data)
 
             elif msg_type == "set_channel":
                 if ws in clients:

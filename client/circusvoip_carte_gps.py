@@ -570,8 +570,8 @@ class LecteurCamDir:
 
     appel(methode, chemin, corps=None, timeout=...) -> (code, json) : celui
     de circusvoip_ocr_service (meme adresse que le client). Circus OCR
-    n'est pas modifie : une voie absente (version ancienne, service
-    EasyOCR) rend le lecteur « indisponible », sans autre effet."""
+    n'est pas modifie : une voie absente (version ancienne) rend le
+    lecteur « indisponible », sans autre effet."""
 
     CADENCE_S = 0.2
     BATTEMENT_S = 10.0

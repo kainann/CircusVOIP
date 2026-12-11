@@ -4929,6 +4929,222 @@
   "om_source": "releve HUD 03/12 (OM-1 : 1 436,8004 km du centre)",
   "lieux": [
    {
+    "nom": "Barraclough's Main Site",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 44.36,
+    "lon": 41.86,
+    "alt_km": 0.0,
+    "nom_court": "Barraclough's Main Site"
+   },
+   {
+    "nom": "Covalex Center R1YW67",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 46.72,
+    "lon": 55.07,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Center R1YW67"
+   },
+   {
+    "nom": "Baltz's Main Site",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 37.18,
+    "lon": 6.06,
+    "alt_km": 0.0,
+    "nom_court": "Baltz's Main Site"
+   },
+   {
+    "nom": "Rayari Embleton Hub",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 31.93,
+    "lon": -3.49,
+    "alt_km": 0.0,
+    "nom_court": "Rayari Embleton Hub"
+   },
+   {
+    "nom": "Covalex Main Site J6IT41",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 41.37,
+    "lon": -10.86,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Main Site J6IT41"
+   },
+   {
+    "nom": "Devera's Square",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -47.87,
+    "lon": 84.42,
+    "alt_km": 0.0,
+    "nom_court": "Devera's Square"
+   },
+   {
+    "nom": "Covalex Complex L2EO13",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -45.81,
+    "lon": 93.43,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Complex L2EO13"
+   },
+   {
+    "nom": "Shubin Center FTK-723",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -53.55,
+    "lon": 77.64,
+    "alt_km": 0.0,
+    "nom_court": "Shubin Center FTK-723"
+   },
+   {
+    "nom": "Drury's Capital",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -40.81,
+    "lon": 100.22,
+    "alt_km": 0.0,
+    "nom_court": "Drury's Capital"
+   },
+   {
+    "nom": "Dohm's Complex",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 1.45,
+    "lon": -134.39,
+    "alt_km": 0.0,
+    "nom_court": "Dohm's Complex"
+   },
+   {
+    "nom": "Covalex Complex U3QN17",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -6.44,
+    "lon": -133.37,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Complex U3QN17"
+   },
+   {
+    "nom": "Spooner's Operations",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -8.34,
+    "lon": -131.6,
+    "alt_km": 0.0,
+    "nom_court": "Spooner's Operations"
+   },
+   {
+    "nom": "Burchard's Main Site",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -1.57,
+    "lon": -124.46,
+    "alt_km": 0.0,
+    "nom_court": "Burchard's Main Site"
+   },
+   {
+    "nom": "Rayari Fakier Complex",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -41.73,
+    "lon": -148.36,
+    "alt_km": 0.0,
+    "nom_court": "Rayari Fakier Complex"
+   },
+   {
+    "nom": "Shubin Hub MGB-229",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -36.37,
+    "lon": -167.92,
+    "alt_km": 0.0,
+    "nom_court": "Shubin Hub MGB-229"
+   },
+   {
+    "nom": "Covalex Main Site I2EE57",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -45.39,
+    "lon": -121.84,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Main Site I2EE57"
+   },
+   {
+    "nom": "Covalex Hub G7DD04",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -43.22,
+    "lon": -160.56,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Hub G7DD04"
+   },
+   {
+    "nom": "Covalex Center W9IG05",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -49.54,
+    "lon": -152.2,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Center W9IG05"
+   },
+   {
+    "nom": "Covalex Central NOUY29",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -49.34,
+    "lon": -113.02,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Central NOUY29"
+   },
+   {
+    "nom": "Covalex Hub T4UC27",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": -50.64,
+    "lon": -116.54,
+    "alt_km": 0.0,
+    "nom_court": "Covalex Hub T4UC27"
+   },
+   {
+    "nom": "Martucci's Main Site",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 47.18,
+    "lon": -101.18,
+    "alt_km": 0.0,
+    "nom_court": "Martucci's Main Site"
+   },
+   {
+    "nom": "Nam's Hub",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 54.46,
+    "lon": -112.53,
+    "alt_km": 0.0,
+    "nom_court": "Nam's Hub"
+   },
+   {
+    "nom": "Shubin Operations SIO-397",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 20.28,
+    "lon": 165.33,
+    "alt_km": 0.0,
+    "nom_court": "Shubin Operations SIO-397"
+   },
+   {
+    "nom": "Shubin Hub EBN-082",
+    "type": "Outpost",
+    "categorie": "site",
+    "lat": 25.65,
+    "lon": 167.34,
+    "alt_km": 0.0,
+    "nom_court": "Shubin Hub EBN-082"
+   },
+   {
     "nom": "OM-1",
     "type": "OM",
     "categorie": "om",

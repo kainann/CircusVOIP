@@ -31,9 +31,10 @@ Deux sources :
 Systeme stellaire : la ligne SolarSystem porte l'identifiant d'instance du
 systeme (« SolarSystem_783323188128 », cf. meme_systeme de l'Urgence), mais
 pas son nom. On APPREND identifiant -> nom chaque fois qu'une lecture nomme
-son systeme (astre, station, gateway). Un identifiant jamais vu : la
-destination de la derniere gateway reconnue, sinon « systeme inconnu » (le
-joueur le choisit avec les tuiles de la carte).
+son systeme (astre, station, gateway, lieu connu : Lorville, Levski,
+Keeger...). Un identifiant jamais vu : la destination de la derniere
+gateway reconnue, sinon « systeme inconnu » (le joueur le choisit avec les
+tuiles de la carte).
 """
 
 from __future__ import annotations
@@ -74,9 +75,17 @@ _RE_STAN = re.compile(r"(?<![a-z])stan(?![a-z])")
 _RE_PYRO_LAGRANGE = re.compile(r"(?:^|[_\-\s])p\d+l(?:\d|eo)")       # rs_int_p2l4, p6leo
 _RE_STANTON_LAGRANGE = re.compile(r"(?<![a-z])(?:hur|cru|arc|mic)[\-_\s]?l(?:\d|eo)")
 _RE_GATEWAY = re.compile(r"(?<![a-z])([a-z]+)[\-_]([a-z]+)[\-_\s]?jp")
+# Lieux qui n'existent que dans un systeme : leur nom dans une zone du HUD
+# donne le systeme (Kainan, 10/12 : « Lorville c'est Stanton, Ruin Station
+# c'est Pyro »). Recherche par sous-chaine dans le nom normalise (minuscules,
+# espaces -> _). Keeger (rs_int_layout_keeger_03, People's Service Station
+# Theta, releve du 10/12) et Glaciem : les deux ceintures de Nyx.
 _VILLES = {"lorville": "Stanton", "area18": "Stanton", "area_18": "Stanton",
            "orison": "Stanton", "new_babbage": "Stanton", "newbabbage": "Stanton",
-           "levski": "Nyx"}
+           "levski": "Nyx", "keeger": "Nyx", "glaciem": "Nyx",
+           "ruin_station": "Pyro", "ruinstation": "Pyro",
+           "checkmate": "Pyro", "orbituary": "Pyro", "patch_city": "Pyro",
+           "patchcity": "Pyro", "gaslight": "Pyro", "starlight": "Pyro"}
 _JETON_SYSTEME = {"stan": "Stanton", "stanton": "Stanton", "pyro": "Pyro", "nyx": "Nyx"}
 
 

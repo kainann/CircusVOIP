@@ -6,6 +6,10 @@ circusvoip_carte_gps -- GPS de la Star Map (0.5)
 Sans Qt. Decisions de Kainan (05/12/2026) :
   - le GPS est dans la Star Map : « Guider » dans la fiche d'un marqueur
     perso, d'un lieu du jeu ou d'une station ;
+  - [ASTRE 10/12/2026] un ASTRE comme destination (bouton « ➤ » de la
+    barre, choix A de Kainan) : « Quantum vers <astre> », fini a l'arrivee
+    dans sa zone (sa ligne au HUD) ; pas de point precis, donc pas de
+    boussole ;
   - une LISTE D'ETAPES : depuis microTech vers une grotte de Daymar,
     « Quantum vers Crusader », puis « Quantum vers Daymar », puis la
     boussole une fois en orbite. Arriver directement a Daymar n'est pas
@@ -65,6 +69,7 @@ Les etapes sont recalculees a chaque lecture depuis la position du joueur
 from __future__ import annotations
 
 import math
+import re
 from collections import deque
 
 import circusvoip_carte_donnees as cd
@@ -146,6 +151,13 @@ def cible_lieu(l, astre, om_ratio=1.0):
         alt = max(float(l.get("alt_km") or 0.0), 0.0) * 1000.0
     return {"nom": l["nom"], "categorie": l.get("categorie"), "genre": "astre", "astre": astre,
             "systeme": cd.ASTRES[astre]["systeme"], "lat": l["lat"], "lon": l["lon"], "alt_m": alt}
+
+
+def cible_astre(astre):
+    """[ASTRE 10/12/2026] L'astre lui-meme comme destination (genre
+    « corps ») : on y saute, le guidage s'arrete dans sa zone."""
+    return {"nom": nom_astre(astre), "categorie": "astre", "genre": "corps", "astre": astre,
+            "systeme": cd.ASTRES[astre]["systeme"]}
 
 
 def cible_lieu_systeme(l, systeme):
@@ -338,6 +350,23 @@ def etapes(point, cible, lieux=None):
                               sous, ("lieu_sys", g["nom"]) if g else None))
             out.append(_etape(f"saut:{b}", f"Saute vers {b}", "par le trou de ver", None))
             ici = None                       # apres le saut : position pas encore connue
+    if cible["genre"] == "corps":
+        # [ASTRE 10/12/2026] Vers un astre : la planete d'abord s'il s'agit
+        # d'une lune et qu'on n'est pas dans sa region, puis l'astre. Fini
+        # quand on est dans SA zone (une lune de la cible ne compte pas).
+        A = cible["astre"]
+        P = cd.planete_de(A) or A
+        if ici is not None and ici["dans_zone"] and ici["astre"] == A:
+            return [_etape(f"a:{A}", f"Tu es sur {nom_astre(A)}", "", ("astre", A), "fin")]
+        if P != A and not (ici is not None and ici["planete"] == P):
+            out.append(_etape(f"q:{P}", f"Quantum vers {nom_astre(P)}",
+                              _dist_txt(ici, centre_m(P), rayon_m(P)), ("astre", P)))
+            d_pa = max(0.0, math.dist(centre_m(P), centre_m(A)) - rayon_m(A))
+            d_txt = f"{cp.distance_texte(d_pa)} depuis {nom_astre(P)}"
+        else:
+            d_txt = _dist_txt(ici, centre_m(A), rayon_m(A))
+        out.append(_etape(f"q:{A}", f"Quantum vers {nom_astre(A)}", d_txt, ("astre", A)))
+        return out
     if cible["genre"] == "astre":
         A = cible["astre"]
         P = cd.planete_de(A) or A
@@ -498,6 +527,16 @@ def mesure(point, cible):
     a la cible, ou None si on ne peut pas la calculer."""
     if point is None or point.get("systeme") != cible["systeme"]:
         return None
+    if cible["genre"] == "corps":
+        # [ASTRE 10/12/2026] distance a la surface ; 0 une fois dans sa zone
+        A = cible["astre"]
+        if point.get("genre") == "astre" and point.get("astre") == A:
+            return {"distance": 0.0, "cap": None, "denivele": None, "sol": None}
+        ou = ou_est(point)
+        if ou and ou.get("xyz") is not None:
+            return {"distance": max(0.0, math.dist(ou["xyz"], centre_m(A)) - rayon_m(A)),
+                    "cap": None, "denivele": None, "sol": None}
+        return None
     if cible["genre"] == "astre":
         A = cible["astre"]
         R = rayon_m(A)
@@ -563,8 +602,9 @@ class Guidage:
             if self._d_prec is None or ts > self._d_prec[1]:
                 self._d_prec = (m["distance"], ts)
         route = self._direction_de_marche(point, ts)
-        arrive = (m is not None and mode in ("boussole", "vol", "pose")
-                  and m["distance"] < arrivee_m(self.cible))
+        arrive = ((m is not None and mode in ("boussole", "vol", "pose")
+                   and m["distance"] < arrivee_m(self.cible))
+                  or mode == "fin")             # 10/12 : astre atteint (cible « corps »)
         eta = None
         if m is not None and self.vitesse is not None and self.vitesse > 0.5 and not arrive:
             eta = m["distance"] / self.vitesse
@@ -597,6 +637,36 @@ def duree_texte(s):
     if s < 3600:
         return f"{round(s / 60)} min"
     return f"{s // 3600} h {round((s % 3600) / 60):02d}"
+
+
+_RE_LIGNE_HUD = re.compile(
+    r"Zone\s*:\s*(?P<nom>.+?)\s+Pos\s*:\s*"
+    r"(?P<x>-?\d+(?:\.\d+)?)\s*(?P<ux>k?m)\s+"
+    r"(?P<y>-?\d+(?:\.\d+)?)\s*(?P<uy>k?m)\s+"
+    r"(?P<z>-?\d+(?:\.\d+)?)\s*(?P<uz>k?m)", re.IGNORECASE)
+
+
+def _ligne_depuis_texte(texte):
+    """[10/12/2026] Ligne du HUD -> {container_name, container_id, x, y, z}
+    (metres), ou None. Le nom perd sa parenthese (« (Planters Claim) ») et
+    son identifiant d'instance (12 chiffres et plus, rendu a part)."""
+    m = _RE_LIGNE_HUD.search(str(texte or ""))
+    if not m:
+        return None
+    nom = re.sub(r"\s*\([^)]*\)\s*", " ", m.group("nom")).strip()
+    cid = None
+    mi = re.match(r"^(.*?)[\s_]+(\d{10,})$", nom)
+    if mi:
+        nom, cid = mi.group(1).strip(), mi.group(2)
+    if not nom:
+        return None
+    k = {"km": 1000.0, "m": 1.0}
+    try:
+        xyz = [float(m.group(a)) * k[m.group("u" + a).lower()] for a in "xyz"]
+    except (KeyError, ValueError):
+        return None
+    return {"container_name": nom, "container_id": cid or f"name:{nom.lower()}",
+            "x": xyz[0], "y": xyz[1], "z": xyz[2]}
 
 
 # ----------------------------------------------------------------------
@@ -671,7 +741,14 @@ class LecteurCamDir:
             p = r.get("parsed") or {}
             nom = p.get("container_name") or p.get("zone") or p.get("displayinfo_name")
             if not nom or not all(isinstance(p.get(k), (int, float)) for k in "xyz"):
-                break
+                # [10/12/2026] Ligne non decodee par Circus OCR : relue ici
+                # depuis son texte (« Zone: sector_ht_a_desert_001 (Planters
+                # Claim) Pos: 175.7966km ... » : la parenthese du nom du
+                # lieu la faisait rejeter, la chaine s'arretait au vaisseau).
+                p = _ligne_depuis_texte(r.get("text"))
+                if p is None:
+                    break
+                nom = p["container_name"]
             niveau = {"name": str(nom), "container_name": str(nom),
                       "container_id": p.get("container_id"),
                       "x": float(p["x"]), "y": float(p["y"]), "z": float(p["z"])}
@@ -683,6 +760,11 @@ class LecteurCamDir:
                 break
             chaine.append(niveau)
         if not chaine:
+            return None
+        if systeme is None and not any(cd._astre_de_zone(n["name"].lower())[1] for n in chaine):
+            # [10/12/2026] Chaine coupee avant l'astre et SolarSystem (ligne
+            # illisible, ou plus de 4 niveaux) : elle ne placerait pas le
+            # joueur ; None laisse /hierarchy (chaine complete) prendre le relais.
             return None
         return {"chain": chaine, "system": systeme}
 

@@ -392,7 +392,10 @@ LIEUX_SYSTEME = {
         ("QV Breaker Station BRK-546", "orbite", 16.416937214, 45.105181259, 0.000000000, "Station"),
         ("People's Service Station Alpha", "orbite", -45.804312834, -14.351346424, 0.000029570, "Station"),
         ("People's Service Station Lambda", "orbite", 43.327758024, 20.656812086, 0.000025671, "Station"),
-        ("People's Service Station Delta", "orbite", -6.432467676, -47.567033533, 0.000013905, "Station"),
+        # Delta : releve de Kainan (10/12, 5.0, HUD SolarSystem, fixe sur deux
+        # captures) ; scunpacked la placait sur la Keeger Belt (48 Gm), elle est
+        # maintenant a 28 430 km du centre de Nyx I
+        ("People's Service Station Delta", "orbite", 6.448257011, -3.813503014, 0.000005650, "Station"),
         ("People's Service Station Theta", "orbite", 40.472690249, -25.806259376, 0.000040590, "Station"),
     ],
 }

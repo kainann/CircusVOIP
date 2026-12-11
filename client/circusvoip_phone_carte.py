@@ -57,6 +57,8 @@ Marqueurs perso (05/12, Kainan) :
 GPS (05/12, Kainan ; calculs dans circusvoip_carte_gps.py) :
   - « ➤ Guider » dans la fiche d'un marqueur, d'un lieu du jeu ou d'une
     station ; la carte suit le joueur ;
+  - [10/12] astre : en arrivant sur lui, sa fiche s'ouvre (« ➤ Guider ») et
+    saut quantique vers lui, fini dans sa zone ;
   - bandeau en haut de la carte : liste des etapes (gateway et saut si
     autre systeme, quantum vers la planete puis vers la lune, avec l'OM et
     le lieu les plus proches de la cible a viser), etapes faites barrees,
@@ -229,6 +231,10 @@ def _mixin_joueur(cm):
                 self._dessiner_gps(p)
             except Exception:
                 pass
+            try:
+                self._dessiner_fiche_astre(p)
+            except Exception:
+                pass
             super()._dessiner_echelle(p, fov)
             if self.message:
                 self._dessiner_message(p)
@@ -247,6 +253,54 @@ def _mixin_joueur(cm):
             p.setFont(self.police_gras)
             p.setPen(QColor("#3fb950"))
             p.drawText(b, Qt.AlignCenter, self.message)
+
+        # -- [ASTRE 10/12/2026] fiche de l'astre de la vue (choix B de Kainan :
+        # en arrivant sur un astre, sa fiche s'ouvre, avec « ➤ Guider » ; pas
+        # de halo, Kainan : « c'est ecrit »). Cachee quand un lieu ou un
+        # marqueur est choisi (sa fiche prend la place), pendant un guidage,
+        # pendant le vol et en carte 2D.
+        def _fiche_astre(self):
+            genre, A = self.vue
+            if (genre != "astre" or A not in cd.ASTRES or cd.ASTRES[A]["genre"] == "etoile"
+                    or self.choisi is not None or self.gps or self.plat
+                    or self._anim is not None or not callable(self.actions_marqueur)):
+                return None
+            f = getattr(self, "_fiche_corps", None)
+            if f is None or f["astre"] != A:
+                f = self._fiche_corps = {"nom": cm.affiche(A), "categorie": "astre",
+                                         "genre": "corps", "astre": A}
+            return f
+
+        def _dessiner_fiche_astre(self, p):
+            m = self._fiche_astre()
+            if m is None:
+                return
+            A = m["astre"]
+            a = cd.ASTRES[A]
+            parts = [{"planete": "Planète", "lune": "Lune"}.get(a["genre"], "Astre")
+                     + (f" de {cm.affiche(a['parent'])}" if a["genre"] == "lune" else "")
+                     + f" · {a['systeme']}"]
+            j = self.joueur
+            if j is not None:
+                if j.get("genre") == "astre" and j.get("astre") == A:
+                    parts.append("tu es dessus")
+                elif j.get("systeme") != a["systeme"]:
+                    parts.append(f"tu es dans {j.get('systeme') or 'un autre système'}")
+                else:
+                    import circusvoip_carte_gps as cg
+                    me = cg.mesure(j, cg.cible_astre(A))
+                    if me is not None:
+                        parts.append(f"à {cp.distance_texte(me['distance'])} de toi")
+            self._fiche_actions = m
+            reserve = self.haut_reserve
+            if self.fiche_en_haut and len(self.lieux.get(A, ([], 0, ""))[0]) <= 6:
+                # le prototype ecrit « Aucun lieu... » en haut : la fiche passe dessous
+                self.haut_reserve = reserve + 50 * self.f
+            try:
+                self._boite(p, 8, self.height() - 60 * self.f, m["nom"], " · ".join(parts))
+            finally:
+                self.haut_reserve = reserve
+                self._fiche_actions = None
 
         # -- GPS : trait du joueur vers l'etape en cours
         def _dessiner_gps(self, p):
@@ -327,6 +381,8 @@ def _mixin_joueur(cm):
                 return self._point_joueur({"genre": "astre", "astre": b["astre"], "systeme": b["systeme"],
                                            "lat": b["lat"], "lon": b["lon"], "alt_m": b["alt_m"]})
             c = g["cible"]
+            if c["genre"] == "corps":                # 10/12 : l'astre lui-meme
+                return astre(c["astre"])
             if c["genre"] == "astre":
                 pt = self._point_joueur({"genre": "astre", "astre": c["astre"], "systeme": c["systeme"],
                                          "lat": c["lat"], "lon": c["lon"], "alt_m": c["alt_m"]})
@@ -430,6 +486,8 @@ def _mixin_joueur(cm):
             return [("guider", "➤ Guider", COULEUR_JOUEUR)]
 
         def _couleur_fiche(self, m):
+            if m.get("genre") == "corps":
+                return QColor(COULEUR_JOUEUR)
             if m.get("categorie") == "perso":
                 return cm.COULEUR_MARQUEUR[m["type"]]
             return cm.COULEUR.get(m.get("categorie"), QColor("#ffffff"))
@@ -760,6 +818,37 @@ def _mixin_joueur(cm):
                 self.update()
 
     return JoueurMixin
+
+
+# ----------------------------------------------------------------------
+#  [10/12/2026] Filtres des stations de Nyx (Kainan : « un filtre juste
+#  pour Nyx sur les QV Breaker et People's Service »)
+# ----------------------------------------------------------------------
+# Deux familles de plus pour les filtres du prototype : leurs boutons
+# n'apparaissent que dans une vue qui a de ces stations (seulement Nyx),
+# comme ceux des Points Lagrange. Cochees au depart. Le prototype n'est pas
+# modifie : sa fonction famille() est enveloppee une fois au chargement.
+FAMILLES_NYX = [("qv", "QV Breaker", "orbite"), ("pss", "People's Service", "orbite")]
+
+
+def _famille_station(nom):
+    if nom.startswith("QV Breaker Station"):
+        return "qv"
+    if nom.startswith("People's Service Station"):
+        return "pss"
+    return None
+
+
+def _familles_nyx(cm):
+    if getattr(cm, "_familles_nyx", False):
+        return
+    cm._familles_nyx = True
+    cm.FAMILLES = list(cm.FAMILLES) + FAMILLES_NYX
+    famille_origine = cm.famille
+
+    def famille(l):
+        return famille_origine(l) or _famille_station(str(l.get("nom") or ""))
+    cm.famille = famille
 
 
 # ----------------------------------------------------------------------
@@ -1807,7 +1896,9 @@ def _classe_gps(cm):
             self._style("#3fb950" if arrive else COULEUR_JOUEUR)
             self.titre.setText(f"<span style='color:{couleur};font-weight:700;font-size:{px(12)};'>"
                                f"{'◆ ' if cible.get('categorie') == 'perso' else '● '}{esc(cible['nom'])}</span>")
-            if cible["genre"] == "astre":
+            if cible["genre"] == "corps":           # 10/12 : vers un astre
+                self.lieu.setText(f"Astre · {esc(cible['systeme'])}")
+            elif cible["genre"] == "astre":
                 self.lieu.setText(f"{esc(cg.nom_astre(cible['astre']))} · {esc(cible['systeme'])}")
             else:
                 self.lieu.setText(f"Espace · {esc(cible['systeme'])}")
@@ -1831,7 +1922,8 @@ def _classe_gps(cm):
                 if arrive:
                     self.consigne.setText("✓ Arrivé")
                     self.consigne.setStyleSheet(f"color:#3fb950;font-size:{px(15)};font-weight:800;")
-                    self.distance.setText(f"à {cp.distance_texte(m['distance'])}")
+                    self.distance.setText("" if cible["genre"] == "corps"
+                                          else f"à {cp.distance_texte(m['distance'])}")
                     self.detail.setText("")
                 elif m.get("cap") is not None and mode in ("pose", "vol"):
                     # Balise quantique atteinte : distance et denivele, sans cadran.
@@ -1866,7 +1958,7 @@ def _classe_gps(cm):
                     self.consigne.setText("Approche" if mode == "boussole" else "Vol vers la cible")
                     self.distance.setText(cp.distance_texte(m["distance"]))
                     self.detail.setText(("jusqu'à la zone de " + esc(cg.nom_astre(cible["astre"]))
-                                         if cible["genre"] == "astre" else "en ligne droite")
+                                         if cible["genre"] in ("astre", "corps") else "en ligne droite")
                                         + self._vitesse(etat))
             montrer_liste = not boussole or self.etapes_ouvertes
             self.liste.setVisible(montrer_liste and not arrive)
@@ -2640,6 +2732,7 @@ class StarMapApp(PhoneApp):
 
     def _construire(self, tablette, facteur):
         import circusvoip_carte_vue as cm
+        _familles_nyx(cm)
         self._vue = _VueCarte(self, cm, tablette, facteur, self._etat)
         self.layout().addWidget(self._vue.ecran)
         self._vue.ecran.show()
@@ -2890,6 +2983,10 @@ class StarMapApp(PhoneApp):
         c.joueur = self._pos.point
         c.joueur_age = self._pos.age() or 0.0
         c.joueur_raison = self._pos.raison
+        try:
+            self._journal_position()
+        except Exception:
+            pass
         if (self._ouverture is not None and self._pos.point is not None
                 and time.monotonic() - self._ouverture < OUVERTURE_S):
             self._suivre = True                     # ouverture : la carte va sur le joueur
@@ -2902,6 +2999,32 @@ class StarMapApp(PhoneApp):
         self._hexagone_joueur()
         v.ecran.ma_position.setChecked(self._suivre)
         c.update()
+
+    def _journal_position(self):
+        """[10/12/2026] Une ligne [STAR MAP] position a chaque changement
+        d'etat (pas a chaque lecture) : lue ou non et pourquoi, systeme et
+        comment il est connu, lecteur des lignes 1 a 4."""
+        j = self._pos.point
+        lec = self._camdir
+        lecteur = ("absent" if lec is None else "indisponible" if lec.indisponible
+                   else "frais" if (lec.chaine() is not None
+                                    and time.monotonic() - lec.chaine()[1] <= CHAINE_RAPIDE_S)
+                   else "rien de frais")
+        if j is None:
+            cle = ("aucune", self._pos.raison, lecteur)
+            texte = f"aucune ({self._pos.raison or 'pas de raison'}) · lecteur lignes 1-4 : {lecteur}"
+        elif j["genre"] == "astre":
+            cle = ("astre", j["astre"], lecteur)
+            texte = f"sur {j['astre']} ({j['systeme']}) · lecteur lignes 1-4 : {lecteur}"
+        else:
+            cle = ("espace", j.get("systeme"), j.get("systeme_etat"), j.get("systeme_source"),
+                   self._pos.cid_courant, lecteur)
+            texte = (f"espace, systeme {j.get('systeme') or 'inconnu'} [{j.get('systeme_etat')}]"
+                     f" ({j.get('systeme_source') or '-'}) · SolarSystem {self._pos.cid_courant}"
+                     f" · lecteur lignes 1-4 : {lecteur}")
+        if cle != getattr(self, "_journal_cle", None):
+            self._journal_cle = cle
+            self.services.log(f"[STAR MAP] position : {texte}")
 
     def _hexagone_joueur(self):
         """Kainan (06/12) : « quand notre position est dans une region
@@ -3370,7 +3493,10 @@ class StarMapApp(PhoneApp):
         import circusvoip_carte_vue as cm
         c = v.carte
         try:
-            if m.get("categorie") == "perso" and m.get("donnees"):
+            if m.get("genre") == "corps":           # 10/12 : fiche de l'astre de la vue
+                self.services.log(f"[STAR MAP] GPS : vers l'astre {m['astre']}")
+                cible = cg.cible_astre(m["astre"])
+            elif m.get("categorie") == "perso" and m.get("donnees"):
                 cible = cg.cible_marqueur(m["donnees"])
             elif cm.est_lieu_systeme(m):
                 cible = cg.cible_lieu_systeme(m, m.get("systeme") or c.systeme_vu())
@@ -3382,6 +3508,14 @@ class StarMapApp(PhoneApp):
         except Exception as e:
             self.services.log(f"[STAR MAP] GPS : cible impossible : {type(e).__name__}: {e}")
             return
+        self._lancer_guidage(cible)
+
+    def _lancer_guidage(self, cible):
+        v = self._vue
+        if v is None:
+            return
+        import circusvoip_carte_gps as cg
+        c = v.carte
         self._gps = cg.Guidage(cible, self._pos.point if self._pos is not None else None)
         v.bandeau.etapes_ouvertes = False
         c.choisi = None
